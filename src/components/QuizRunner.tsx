@@ -8,11 +8,12 @@ import {
   RotateCcw,
   Search,
   Shuffle,
+  Sparkles,
   Star,
   Upload,
 } from "lucide-react";
 import { answersMatch, gradeExamSubmission } from "@/lib/quiz-engine";
-import { QuizImportModal } from "@/components/QuizImportModal";
+import { QuizImportModal, type QuizImportMode } from "@/components/QuizImportModal";
 import { useLang } from "@/components/LanguageProvider";
 import type { QuizBank, QuizProgress } from "@/types/domain";
 
@@ -21,6 +22,7 @@ interface QuizRunnerProps {
   hubId: string;
   canEdit: boolean;
   isLoggedIn: boolean;
+  hasCurriculum?: boolean;
   onQuizImported: (bank: QuizBank) => void;
 }
 
@@ -36,6 +38,7 @@ export function QuizRunner({
   hubId,
   canEdit,
   isLoggedIn,
+  hasCurriculum = false,
   onQuizImported,
 }: QuizRunnerProps) {
   const { t } = useLang();
@@ -72,6 +75,7 @@ export function QuizRunner({
 
   // Import quiz modal state
   const [openImport, setOpenImport] = useState(false);
+  const [importMode, setImportMode] = useState<QuizImportMode>("file");
 
   // Reset internal state when switching quiz bank
   useEffect(() => {
@@ -240,14 +244,30 @@ export function QuizRunner({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canEdit && (
-            <button
-              type="button"
-              onClick={() => setOpenImport(true)}
-              className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>Tải / Nhập đề</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setImportMode("ai");
+                  setOpenImport(true);
+                }}
+                className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Soạn đề AI</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setImportMode("file");
+                  setOpenImport(true);
+                }}
+                className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Tải / Nhập đề</span>
+              </button>
+            </>
           )}
           <button
             type="button"
@@ -905,6 +925,8 @@ export function QuizRunner({
         open={openImport}
         onClose={() => setOpenImport(false)}
         hubId={hubId}
+        initialMode={importMode}
+        hasCurriculum={hasCurriculum}
         onQuizImported={onQuizImported}
       />
     </div>

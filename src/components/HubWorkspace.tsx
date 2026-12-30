@@ -17,11 +17,16 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Upload,
   X,
 } from "lucide-react";
 import { QuizRunner } from "@/components/QuizRunner";
-import { QuizImportModal, downloadSampleQuizCsv } from "@/components/QuizImportModal";
+import {
+  QuizImportModal,
+  downloadSampleQuizCsv,
+  type QuizImportMode,
+} from "@/components/QuizImportModal";
 import { Modal } from "@/components/ui/Modal";
 import { useLang } from "@/components/LanguageProvider";
 import { getCategoryLabel } from "@/lib/categories";
@@ -118,6 +123,7 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [openQuizImport, setOpenQuizImport] = useState(false);
+  const [quizImportMode, setQuizImportMode] = useState<QuizImportMode>("ai");
   const [pinnedFocusDayId, setPinnedFocusDayId] = useState<string | null>(() =>
     getInitialFocusDayId(initialHub)
   );
@@ -1056,14 +1062,30 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
                   ))}
               </div>
               {canEdit && hub.quizzes.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setOpenQuizImport(true)}
-                  className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>{lang === "en" ? "Add quiz" : "Thêm bộ đề"}</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuizImportMode("ai");
+                      setOpenQuizImport(true);
+                    }}
+                    className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>{lang === "en" ? "AI Quiz" : "Soạn đề AI"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuizImportMode("file");
+                      setOpenQuizImport(true);
+                    }}
+                    className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{lang === "en" ? "Add quiz" : "Thêm bộ đề"}</span>
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -1150,18 +1172,38 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                   {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => setOpenQuizImport(true)}
-                      className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer"
-                    >
-                      <Upload className="h-4 w-4" />
-                      <span>
-                        {lang === "en"
-                          ? "Upload quiz (CSV / DOCX / PDF)"
-                          : "Tải file đề (CSV / DOCX / PDF)"}
-                      </span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuizImportMode("ai");
+                          setOpenQuizImport(true);
+                        }}
+                        className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        <span>
+                          {lang === "en"
+                            ? "Generate with AI (BYOK)"
+                            : "Soạn đề bằng AI (BYOK)"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuizImportMode("file");
+                          setOpenQuizImport(true);
+                        }}
+                        className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer"
+                      >
+                        <Upload className="h-4 w-4" />
+                        <span>
+                          {lang === "en"
+                            ? "Upload quiz (CSV / DOCX / PDF)"
+                            : "Tải file đề (CSV / DOCX / PDF)"}
+                        </span>
+                      </button>
+                    </>
                   )}
                   <button
                     type="button"
@@ -1181,6 +1223,7 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
                 hubId={hub.id}
                 canEdit={canEdit}
                 isLoggedIn={isLoggedIn}
+                hasCurriculum={hub.domains.length > 0}
                 onQuizImported={(newBank: QuizBank) => {
                   setHub((prev) => ({
                     ...prev,
@@ -1219,6 +1262,8 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
             open={openQuizImport}
             onClose={() => setOpenQuizImport(false)}
             hubId={hub.id}
+            initialMode={quizImportMode}
+            hasCurriculum={hub.domains.length > 0}
             onQuizImported={(newBank: QuizBank) => {
               setHub((prev) => ({
                 ...prev,
