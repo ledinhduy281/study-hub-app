@@ -27,8 +27,8 @@ export function Navbar({ user, isLocalPreview }: NavbarProps) {
       className="sticky top-0 z-40 border-b border-[var(--border)] backdrop-blur-md"
       style={{ background: "var(--topbar-bg)" }}
     >
-      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-2 sm:gap-4">
-        <Link href="/" className="inline-flex items-center gap-2.5 shrink-0 font-bold text-[15px] tracking-tight text-[var(--text)]">
+      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4">
+        <Link href="/" className="inline-flex items-center gap-2 shrink-0 font-bold text-[15px] tracking-tight text-[var(--text)] order-1">
           <span
             className="inline-flex h-7 w-7 items-center justify-center rounded-lg border"
             style={{
@@ -45,7 +45,7 @@ export function Navbar({ user, isLocalPreview }: NavbarProps) {
 
         <nav
           aria-label="Điều hướng chính"
-          className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border)] p-1"
+          className="order-3 sm:order-2 w-full sm:w-auto flex sm:inline-flex items-center justify-between sm:justify-start gap-0.5 rounded-full border border-[var(--border)] p-1"
           style={{ background: "var(--surface-2)" }}
         >
           {navItems.map((item) => {
@@ -55,7 +55,7 @@ export function Navbar({ user, isLocalPreview }: NavbarProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                className="inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-colors"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-colors"
                 style={
                   active
                     ? {
@@ -73,7 +73,7 @@ export function Navbar({ user, isLocalPreview }: NavbarProps) {
           })}
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="order-2 sm:order-3 flex items-center gap-2 shrink-0">
           {user ? (
             <Link
               href="/login"

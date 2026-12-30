@@ -23,6 +23,6 @@
 - [x] `T-16` Build `/admin` dashboard: Overview, Users & Roles, Templates & Moderation, Audit Log (`AC-01`, `AC-12`, `AC-13`, `AC-14`)
 
 ## Phase 4 — Verification & Release
-- [ ] `T-17` Pass `npm test`, `npx tsc --noEmit`, and `npm run build`
-- [ ] `T-18` Verify live flows & RBAC on desktop (`1280×900`) and mobile (`390×844`) zero overflow (`AC-16`)
-- [ ] `T-19` Push final MVP commit to `origin main` and mark `TASKS.md` complete
+- [x] `T-17` Pass `npm test`, `npx tsc --noEmit`, and `npm run build`
+- [x] `T-18` Verify live flows & RBAC on desktop (`1280×900`) and mobile (`390×844`) zero overflow (`AC-16`)
+- [x] `T-19` Push final MVP commit to `origin main` and mark `TASKS.md` complete
