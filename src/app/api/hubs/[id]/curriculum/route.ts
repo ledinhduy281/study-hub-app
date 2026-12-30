@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
-import { getHubBySlugOrId, mutateCurriculum } from "@/lib/data/repository";
+import { getHubMeta, mutateCurriculum, toggleCurriculumLesson } from "@/lib/data/repository";
 import { handleApiError } from "@/lib/api-error";
 
 const CurriculumPatchSchema = z.discriminatedUnion("action", [
@@ -30,12 +30,21 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   try {
     const { id } = await context.params;
     const user = await requireUser();
-    const existing = await getHubBySlugOrId(id, user.id);
+    const existing = await getHubMeta(id);
     if (!existing) return NextResponse.json({ error: "Không tìm thấy Study Hub." }, { status: 404 });
     if (existing.ownerId !== user.id && user.role !== "admin") {
       return NextResponse.json({ error: "Không có quyền chỉnh sửa." }, { status: 403 });
     }
     const body = CurriculumPatchSchema.parse(await request.json());
+    if (body.action === "toggle_lesson") {
+      const result = await toggleCurriculumLesson(
+        existing.id,
+        body.domainId,
+        body.lessonId,
+        body.done
+      );
+      return NextResponse.json({ ok: true, ...result });
+    }
     const hub = await mutateCurriculum(
       existing.id,
       body.action === "add_domain" ? { ...body, resourceUrl: body.resourceUrl || undefined } : body,

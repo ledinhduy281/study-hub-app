@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowRight,
   BookOpen,
   CalendarClock,
   Check,
@@ -15,6 +16,8 @@ import {
   MapPin,
   Plus,
   RefreshCw,
+  RotateCcw,
+  X,
 } from "lucide-react";
 import { QuizRunner } from "@/components/QuizRunner";
 import { Modal } from "@/components/ui/Modal";
@@ -28,6 +31,78 @@ interface HubWorkspaceProps {
   isLoggedIn: boolean;
 }
 
+type UndoEntry =
+  | { kind: "task"; taskId: string; prevDone: boolean; title: string }
+  | { kind: "lesson"; domainId: string; lessonId: string; prevDone: boolean; title: string };
+
+interface ToastState {
+  id: number;
+  kind: "success" | "error";
+  text: string;
+  canUndo: boolean;
+}
+
+function shortLabel(text: string, max = 46) {
+  const clean = text.trim();
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+}
+
+function getInitialFocusDayId(h: StudyHubDetail): string | null {
+  const next = h.days.find((d) => d.dayType === "study" && d.tasks.some((t) => !t.isDone));
+  return next?.id || h.days.find((d) => d.dayType === "study")?.id || h.days[0]?.id || null;
+}
+
+function CheckBox({
+  checked,
+  disabled,
+  onChange,
+  size = "md",
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (next: boolean) => void;
+  size?: "sm" | "md";
+}) {
+  const dim = size === "sm" ? "h-[18px] w-[18px]" : "h-5 w-5";
+  return (
+    <span className="relative inline-flex shrink-0 mt-0.5">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="sr-only peer"
+      />
+      <span
+        aria-hidden="true"
+        className={`${dim} inline-flex items-center justify-center rounded-md border transition-all duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent)]/40 peer-active:scale-90 ${
+          disabled ? "opacity-50" : "group-hover:border-[var(--accent)]"
+        }`}
+        style={
+          checked
+            ? {
+                background: "var(--accent)",
+                borderColor: "var(--accent)",
+                color: "var(--accent-text)",
+              }
+            : {
+                background: "var(--surface)",
+                borderColor: "var(--border)",
+                color: "transparent",
+              }
+        }
+      >
+        <Check
+          className={`${size === "sm" ? "h-3 w-3" : "h-3.5 w-3.5"} transition-transform duration-150 ${
+            checked ? "scale-100" : "scale-0"
+          }`}
+          strokeWidth={2.8}
+        />
+      </span>
+    </span>
+  );
+}
+
 export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspaceProps) {
   const { lang, t } = useLang();
   const h = t.hub;
@@ -39,6 +114,79 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
   const [activeQuizIdx, setActiveQuizIdx] = useState(0);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [pinnedFocusDayId, setPinnedFocusDayId] = useState<string | null>(() =>
+    getInitialFocusDayId(initialHub)
+  );
+  const [syncingKeys, setSyncingKeys] = useState<Set<string>>(() => new Set());
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  const undoStackRef = useRef<UndoEntry[]>([]);
+  const opSeqRef = useRef<Map<string, number>>(new Map());
+  const queueRef = useRef<Map<string, Promise<void>>>(new Map());
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastIdRef = useRef(0);
+
+  const showToast = useCallback(
+    (kind: "success" | "error", text: string, canUndo = false) => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      const id = ++toastIdRef.current;
+      setToast({ id, kind, text, canUndo });
+      toastTimerRef.current = setTimeout(() => {
+        setToast((cur) => (cur && cur.id === id ? null : cur));
+      }, 4500);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const setKeySyncing = useCallback((key: string, active: boolean) => {
+    setSyncingKeys((prev) => {
+      const next = new Set(prev);
+      if (active) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+
+  const enqueueOp = useCallback((queueKey: string, job: () => Promise<void>) => {
+    const prev = queueRef.current.get(queueKey) || Promise.resolve();
+    const next = prev.catch(() => undefined).then(job);
+    queueRef.current.set(queueKey, next);
+    void next.finally(() => {
+      if (queueRef.current.get(queueKey) === next) {
+        queueRef.current.delete(queueKey);
+      }
+    });
+  }, []);
+
+  const applyTaskDone = useCallback((taskId: string, isDone: boolean) => {
+    setHub((prev) => ({
+      ...prev,
+      days: prev.days.map((day) => ({
+        ...day,
+        tasks: day.tasks.map((t) => (t.id === taskId ? { ...t, isDone } : t)),
+      })),
+    }));
+  }, []);
+
+  const applyLessonDone = useCallback((domainId: string, lessonId: string, done: boolean) => {
+    setHub((prev) => ({
+      ...prev,
+      domains: prev.domains.map((dom) =>
+        dom.id === domainId
+          ? {
+              ...dom,
+              lessons: dom.lessons.map((l) => (l.id === lessonId ? { ...l, done } : l)),
+            }
+          : dom
+      ),
+    }));
+  }, []);
 
   // Add Task modal
   const [openAddTask, setOpenAddTask] = useState(false);
@@ -60,18 +208,71 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
     return { totalTasks, doneTasks, totalHours, doneHours, passed, pct };
   }, [hub]);
 
-  async function toggleTask(taskId: string, isDone: boolean) {
-    if (!canEdit) return;
-    const res = await fetch(`/api/hubs/${hub.id}/schedule`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "toggle_task", taskId, isDone }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setHub(data.hub);
-    }
-  }
+  const toggleTask = useCallback(
+    (taskId: string, isDone: boolean, title: string, recordUndo = true) => {
+      if (!canEdit) return;
+      const prevDone = !isDone;
+      const seqKey = `task:${taskId}`;
+      const seq = (opSeqRef.current.get(seqKey) || 0) + 1;
+      opSeqRef.current.set(seqKey, seq);
+
+      // 1) Instant optimistic UI update
+      applyTaskDone(taskId, isDone);
+
+      if (recordUndo) {
+        undoStackRef.current.push({ kind: "task", taskId, prevDone, title });
+        if (undoStackRef.current.length > 30) undoStackRef.current.shift();
+        const label = shortLabel(title);
+        showToast(
+          "success",
+          isDone
+            ? lang === "en"
+              ? `Completed: "${label}"`
+              : `Đã hoàn thành: "${label}"`
+            : lang === "en"
+              ? `Unchecked: "${label}"`
+              : `Đã bỏ đánh dấu: "${label}"`,
+          true
+        );
+      } else {
+        showToast("success", lang === "en" ? "Undone." : "Đã hoàn tác.", false);
+      }
+
+      // 2) Serialized background persistence (never blocks checkbox)
+      setKeySyncing(seqKey, true);
+      enqueueOp(seqKey, async () => {
+        try {
+          const res = await fetch(`/api/hubs/${hub.id}/schedule`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "toggle_task", taskId, isDone }),
+          });
+          if (!res.ok) {
+            const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(errBody?.error || "Save failed");
+          }
+        } catch (err) {
+          if (opSeqRef.current.get(seqKey) === seq) {
+            applyTaskDone(taskId, prevDone);
+            showToast(
+              "error",
+              err instanceof Error && err.message !== "Save failed"
+                ? err.message
+                : lang === "en"
+                  ? "Failed to save — reverted."
+                  : "Không thể lưu thay đổi — đã hoàn tác.",
+              false
+            );
+          }
+        } finally {
+          if (opSeqRef.current.get(seqKey) === seq) {
+            setKeySyncing(seqKey, false);
+          }
+        }
+      });
+    },
+    [applyTaskDone, canEdit, enqueueOp, hub.id, lang, setKeySyncing, showToast]
+  );
 
   async function togglePublic() {
     if (!canEdit) return;
@@ -109,6 +310,13 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
       if (res.ok) {
         const data = await res.json();
         setHub(data.hub);
+        setPinnedFocusDayId(getInitialFocusDayId(data.hub));
+        undoStackRef.current = [];
+        showToast(
+          "success",
+          lang === "en" ? "Schedule regenerated." : "Đã xếp lại lịch học.",
+          false
+        );
       }
     } finally {
       setBusy(false);
@@ -137,18 +345,99 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
     }
   }
 
-  async function toggleLesson(domainId: string, lessonId: string, done: boolean) {
-    if (!canEdit) return;
-    const res = await fetch(`/api/hubs/${hub.id}/curriculum`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "toggle_lesson", domainId, lessonId, done }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setHub(data.hub);
+  const toggleLesson = useCallback(
+    (domainId: string, lessonId: string, done: boolean, title: string, recordUndo = true) => {
+      if (!canEdit) return;
+      const prevDone = !done;
+      const seqKey = `lesson:${domainId}:${lessonId}`;
+      const queueKey = `domain:${domainId}`;
+      const seq = (opSeqRef.current.get(seqKey) || 0) + 1;
+      opSeqRef.current.set(seqKey, seq);
+
+      // 1) Instant optimistic UI update
+      applyLessonDone(domainId, lessonId, done);
+
+      if (recordUndo) {
+        undoStackRef.current.push({ kind: "lesson", domainId, lessonId, prevDone, title });
+        if (undoStackRef.current.length > 30) undoStackRef.current.shift();
+        const label = shortLabel(title);
+        showToast(
+          "success",
+          done
+            ? lang === "en"
+              ? `Completed: "${label}"`
+              : `Đã hoàn thành: "${label}"`
+            : lang === "en"
+              ? `Unchecked: "${label}"`
+              : `Đã bỏ đánh dấu: "${label}"`,
+          true
+        );
+      } else {
+        showToast("success", lang === "en" ? "Undone." : "Đã hoàn tác.", false);
+      }
+
+      // 2) Serialize per domain so rapid clicks on lessons never overwrite JSONB
+      setKeySyncing(seqKey, true);
+      enqueueOp(queueKey, async () => {
+        try {
+          const res = await fetch(`/api/hubs/${hub.id}/curriculum`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "toggle_lesson", domainId, lessonId, done }),
+          });
+          if (!res.ok) {
+            const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(errBody?.error || "Save failed");
+          }
+        } catch (err) {
+          if (opSeqRef.current.get(seqKey) === seq) {
+            applyLessonDone(domainId, lessonId, prevDone);
+            showToast(
+              "error",
+              err instanceof Error && err.message !== "Save failed"
+                ? err.message
+                : lang === "en"
+                  ? "Failed to save — reverted."
+                  : "Không thể lưu thay đổi — đã hoàn tác.",
+              false
+            );
+          }
+        } finally {
+          if (opSeqRef.current.get(seqKey) === seq) {
+            setKeySyncing(seqKey, false);
+          }
+        }
+      });
+    },
+    [applyLessonDone, canEdit, enqueueOp, hub.id, lang, setKeySyncing, showToast]
+  );
+
+  const handleUndo = useCallback(() => {
+    const last = undoStackRef.current.pop();
+    if (!last) return;
+    if (last.kind === "task") {
+      toggleTask(last.taskId, last.prevDone, last.title, false);
+    } else {
+      toggleLesson(last.domainId, last.lessonId, last.prevDone, last.title, false);
     }
-  }
+  }, [toggleLesson, toggleTask]);
+
+  useEffect(() => {
+    if (!canEdit) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || e.shiftKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
+        return;
+      }
+      if (undoStackRef.current.length === 0) return;
+      e.preventDefault();
+      handleUndo();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canEdit, handleUndo]);
 
   async function saveNote(domainId: string, note: string) {
     if (!canEdit) return;
@@ -179,7 +468,26 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
     }
   }
 
-  const focusDay = hub.days.find((d) => d.dayType === "study" && d.tasks.some((t) => !t.isDone)) || hub.days[0];
+  const focusDay = useMemo(() => {
+    if (pinnedFocusDayId) {
+      const found = hub.days.find((d) => d.id === pinnedFocusDayId);
+      if (found) return found;
+    }
+    return hub.days.find((d) => d.dayType === "study" && d.tasks.some((t) => !t.isDone)) || hub.days[0];
+  }, [hub.days, pinnedFocusDayId]);
+
+  const focusDayAllDone = Boolean(
+    focusDay && focusDay.tasks.length > 0 && focusDay.tasks.every((t) => t.isDone)
+  );
+  const nextIncompleteDay = useMemo(() => {
+    if (!focusDay) return null;
+    const curIdx = hub.days.findIndex((d) => d.id === focusDay.id);
+    return (
+      hub.days.slice(curIdx + 1).find((d) => d.dayType === "study" && d.tasks.some((t) => !t.isDone)) ||
+      hub.days.find((d) => d.id !== focusDay.id && d.dayType === "study" && d.tasks.some((t) => !t.isDone)) ||
+      null
+    );
+  }, [focusDay, hub.days]);
 
   const filteredDays = hub.days.filter((day) => {
     if (day.dayType === "exam") {
@@ -340,18 +648,17 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
               <div className="flex flex-col gap-2">
                 {focusDay.tasks.map((task) => {
                   const ex = examMap.get(task.examId);
+                  const isSyncing = syncingKeys.has(`task:${task.id}`);
                   return (
                     <label
                       key={task.id}
-                      className="flex items-start gap-3 rounded-xl border border-[var(--border)] p-3 cursor-pointer"
+                      className="group flex items-start gap-3 rounded-xl border border-[var(--border)] p-3 cursor-pointer transition-colors duration-150"
                       style={{ background: task.isDone ? "var(--done-bg)" : "var(--bg)" }}
                     >
-                      <input
-                        type="checkbox"
+                      <CheckBox
                         checked={task.isDone}
                         disabled={!canEdit}
-                        onChange={(e) => toggleTask(task.id, e.target.checked)}
-                        className="mt-1 h-4 w-4 accent-[var(--accent)]"
+                        onChange={(next) => toggleTask(task.id, next, task.title)}
                       />
                       <div className="min-w-0 flex-1 text-sm">
                         <span
@@ -363,10 +670,49 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
                         </span>
                         <span className={task.isDone ? "line-through text-[var(--muted)]" : ""}>{task.title}</span>
                         <span className="text-xs text-[var(--muted)] ml-1.5 tabular">· {task.hours}h</span>
+                        {isSyncing && (
+                          <span
+                            aria-label="Saving"
+                            className="inline-block ml-2 h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse align-middle"
+                          />
+                        )}
                       </div>
                     </label>
                   );
                 })}
+                {focusDayAllDone && (
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
+                    style={{
+                      background: "var(--done-bg)",
+                      borderColor: "color-mix(in srgb, var(--accent) 30%, transparent)",
+                      color: "var(--done-text)",
+                    }}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                      <span>
+                        {lang === "en"
+                          ? "All tasks completed for this session!"
+                          : "Đã hoàn thành tất cả bài học của phiên này!"}
+                      </span>
+                    </span>
+                    {nextIncompleteDay && (
+                      <button
+                        type="button"
+                        onClick={() => setPinnedFocusDayId(nextIncompleteDay.id)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] hover:border-[var(--accent)]"
+                      >
+                        <span>
+                          {lang === "en"
+                            ? `Next study day (${nextIncompleteDay.date})`
+                            : `Ngày học tiếp theo (${nextIncompleteDay.date})`}
+                        </span>
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </section>
           )}
@@ -556,18 +902,17 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
                   <div className="flex flex-col gap-2">
                     {visTasks.map((t) => {
                       const ex = examMap.get(t.examId);
+                      const isSyncing = syncingKeys.has(`task:${t.id}`);
                       return (
                         <label
                           key={t.id}
-                          className="flex items-start gap-2.5 rounded-xl border border-[var(--border)] p-2.5 text-sm cursor-pointer"
+                          className="group flex items-start gap-2.5 rounded-xl border border-[var(--border)] p-2.5 text-sm cursor-pointer transition-colors duration-150"
                           style={{ background: t.isDone ? "var(--done-bg)" : "var(--bg)" }}
                         >
-                          <input
-                            type="checkbox"
+                          <CheckBox
                             checked={t.isDone}
                             disabled={!canEdit}
-                            onChange={(e) => toggleTask(t.id, e.target.checked)}
-                            className="mt-1 h-4 w-4 accent-[var(--accent)]"
+                            onChange={(next) => toggleTask(t.id, next, t.title)}
                           />
                           <div className="flex-1 min-w-0">
                             <span
@@ -578,6 +923,12 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
                             </span>
                             <span className={t.isDone ? "line-through text-[var(--muted)]" : ""}>{t.title}</span>
                             <span className="text-xs text-[var(--muted)] ml-1.5 tabular">· {t.hours}h</span>
+                            {isSyncing && (
+                              <span
+                                aria-label="Saving"
+                                className="inline-block ml-2 h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse align-middle"
+                              />
+                            )}
                           </div>
                         </label>
                       );
@@ -626,21 +977,31 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
                       </a>
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {dom.lessons.map((lesson) => (
-                        <label
-                          key={lesson.id}
-                          className="flex items-start gap-2 rounded-lg p-2 text-xs sm:text-sm cursor-pointer hover:bg-[var(--surface-2)]"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={lesson.done}
-                            disabled={!canEdit}
-                            onChange={(e) => toggleLesson(dom.id, lesson.id, e.target.checked)}
-                            className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
-                          />
-                          <span className={lesson.done ? "line-through text-[var(--muted)]" : ""}>{lesson.label}</span>
-                        </label>
-                      ))}
+                      {dom.lessons.map((lesson) => {
+                        const isSyncing = syncingKeys.has(`lesson:${dom.id}:${lesson.id}`);
+                        return (
+                          <label
+                            key={lesson.id}
+                            className="group flex items-start gap-2.5 rounded-lg p-2 text-xs sm:text-sm cursor-pointer hover:bg-[var(--surface-2)] transition-colors duration-150"
+                          >
+                            <CheckBox
+                              size="sm"
+                              checked={lesson.done}
+                              disabled={!canEdit}
+                              onChange={(next) => toggleLesson(dom.id, lesson.id, next, lesson.label)}
+                            />
+                            <span className={`flex-1 ${lesson.done ? "line-through text-[var(--muted)]" : ""}`}>
+                              {lesson.label}
+                              {isSyncing && (
+                                <span
+                                  aria-label="Saving"
+                                  className="inline-block ml-2 h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse align-middle"
+                                />
+                              )}
+                            </span>
+                          </label>
+                        );
+                      })}
                     </div>
                     {dom.labDescription && (
                       <div className="rounded-lg bg-[var(--surface-2)] p-3 text-xs text-[var(--muted)]">
@@ -764,6 +1125,48 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
           </div>
         </form>
       </Modal>
+
+      {/* Floating Feedback Toast with 1-Click Undo */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-2xl border px-4 py-3 text-xs sm:text-sm font-medium shadow-lg max-w-[calc(100vw-2.5rem)]"
+          style={
+            toast.kind === "error"
+              ? {
+                  background: "var(--danger-soft)",
+                  borderColor: "var(--danger)",
+                  color: "var(--danger)",
+                }
+              : {
+                  background: "var(--surface)",
+                  borderColor: "var(--border)",
+                  color: "var(--text)",
+                }
+          }
+        >
+          <span className="truncate max-w-[260px] sm:max-w-[340px]">{toast.text}</span>
+          {toast.canUndo && (
+            <button
+              type="button"
+              onClick={handleUndo}
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold shrink-0 cursor-pointer border border-[var(--border)] bg-[var(--surface-2)] text-[var(--accent)] hover:border-[var(--accent)]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>{lang === "en" ? "Undo" : "Hoàn tác"}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label={lang === "en" ? "Dismiss" : "Đóng"}
+            onClick={() => setToast(null)}
+            className="text-[var(--muted)] hover:text-[var(--text)] cursor-pointer shrink-0"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

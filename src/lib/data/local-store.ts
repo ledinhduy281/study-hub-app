@@ -483,6 +483,60 @@ export async function rescheduleHub(hubId: string, viewerId: string): Promise<St
   return buildHubDetail(db, hub, viewerId);
 }
 
+export async function getHubMeta(
+  slugOrId: string
+): Promise<{ id: string; ownerId: string } | null> {
+  const db = readDb();
+  const hub = db.hubs.find((h) => h.id === slugOrId || h.slug === slugOrId);
+  return hub ? { id: hub.id, ownerId: hub.ownerId } : null;
+}
+
+export async function toggleScheduleTask(
+  hubId: string,
+  taskId: string,
+  isDone: boolean
+): Promise<{ taskId: string; isDone: boolean }> {
+  const db = readDb();
+  const hub = db.hubs.find((h) => h.id === hubId || h.slug === hubId);
+  if (!hub) throw new Error("Không tìm thấy Study Hub.");
+
+  let found = false;
+  for (const day of db.days) {
+    if (day.hubId !== hub.id) continue;
+    const task = day.tasks.find((t) => t.id === taskId);
+    if (task) {
+      task.isDone = isDone;
+      found = true;
+      break;
+    }
+  }
+  if (!found) throw new Error("Không tìm thấy công việc để cập nhật.");
+
+  hub.updatedAt = new Date().toISOString();
+  writeDb(db);
+  return { taskId, isDone };
+}
+
+export async function toggleCurriculumLesson(
+  hubId: string,
+  domainId: string,
+  lessonId: string,
+  done: boolean
+): Promise<{ domainId: string; lessonId: string; done: boolean }> {
+  const db = readDb();
+  const hub = db.hubs.find((h) => h.id === hubId || h.slug === hubId);
+  if (!hub) throw new Error("Không tìm thấy Study Hub.");
+
+  const dom = db.domains.find((d) => d.id === domainId && d.hubId === hub.id);
+  const lesson = dom?.lessons.find((l) => l.id === lessonId);
+  if (!dom || !lesson) throw new Error("Không tìm thấy bài học để cập nhật.");
+
+  lesson.done = done;
+  hub.updatedAt = new Date().toISOString();
+  writeDb(db);
+  return { domainId, lessonId, done };
+}
+
 export async function mutateSchedule(
   hubId: string,
   payload:

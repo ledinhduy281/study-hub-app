@@ -199,6 +199,104 @@ async function resolveHubRow(slugOrId: string) {
   return data as Record<string, unknown> | null;
 }
 
+export async function getHubMeta(
+  slugOrId: string
+): Promise<{ id: string; ownerId: string } | null> {
+  const supabase = await createSupabaseServerClient();
+  const col = UUID_RE.test(slugOrId) ? "id" : "slug";
+  const { data } = await supabase
+    .from("study_hubs")
+    .select("id, owner_id")
+    .eq(col, slugOrId)
+    .maybeSingle();
+  if (!data) return null;
+  return { id: String(data.id), ownerId: String(data.owner_id) };
+}
+
+export async function toggleScheduleTask(
+  hubId: string,
+  taskId: string,
+  isDone: boolean
+): Promise<{ taskId: string; isDone: boolean }> {
+  const supabase = await createSupabaseServerClient();
+  const [taskRes, hubRes] = await Promise.all([
+    supabase
+      .from("schedule_tasks")
+      .update({ is_done: isDone })
+      .eq("id", taskId)
+      .eq("hub_id", hubId)
+      .select("id")
+      .maybeSingle(),
+    supabase
+      .from("study_hubs")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", hubId),
+  ]);
+  if (taskRes.error) {
+    throw new Error(taskRes.error.message || "Không thể cập nhật trạng thái bài học.");
+  }
+  if (!taskRes.data) {
+    throw new Error("Không tìm thấy bài học hoặc bạn không có quyền cập nhật.");
+  }
+  if (hubRes.error) {
+    throw new Error(hubRes.error.message || "Không thể cập nhật thời gian lộ trình.");
+  }
+  return { taskId, isDone };
+}
+
+export async function toggleCurriculumLesson(
+  hubId: string,
+  domainId: string,
+  lessonId: string,
+  done: boolean
+): Promise<{ domainId: string; lessonId: string; done: boolean }> {
+  const supabase = await createSupabaseServerClient();
+  const { data: domRow, error: fetchErr } = await supabase
+    .from("curriculum_domains")
+    .select("lessons")
+    .eq("id", domainId)
+    .eq("hub_id", hubId)
+    .maybeSingle();
+
+  if (fetchErr) {
+    throw new Error(fetchErr.message || "Không thể tải nội dung chương học.");
+  }
+  if (!domRow) {
+    throw new Error("Không tìm thấy chương học để cập nhật.");
+  }
+
+  const lessons = (Array.isArray(domRow.lessons) ? domRow.lessons : []) as CurriculumLesson[];
+  if (!lessons.some((l) => l.id === lessonId)) {
+    throw new Error("Không tìm thấy bài học trong chương này.");
+  }
+
+  const next = lessons.map((l) => (l.id === lessonId ? { ...l, done } : l));
+  const [domRes, hubRes] = await Promise.all([
+    supabase
+      .from("curriculum_domains")
+      .update({ lessons: next })
+      .eq("id", domainId)
+      .eq("hub_id", hubId)
+      .select("id")
+      .maybeSingle(),
+    supabase
+      .from("study_hubs")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", hubId),
+  ]);
+
+  if (domRes.error) {
+    throw new Error(domRes.error.message || "Không thể lưu trạng thái bài học.");
+  }
+  if (!domRes.data) {
+    throw new Error("Không có quyền cập nhật chương học này.");
+  }
+  if (hubRes.error) {
+    throw new Error(hubRes.error.message || "Không thể cập nhật thời gian lộ trình.");
+  }
+  return { domainId, lessonId, done };
+}
+
 export async function getProfileById(id: string): Promise<Profile | null> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
@@ -692,11 +790,15 @@ export async function mutateSchedule(
   const realId = String(hubRow.id);
 
   if (payload.action === "toggle_task") {
-    await supabase
+    const { data, error } = await supabase
       .from("schedule_tasks")
       .update({ is_done: payload.isDone })
       .eq("id", payload.taskId)
-      .eq("hub_id", realId);
+      .eq("hub_id", realId)
+      .select("id")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("Không tìm thấy công việc để cập nhật.");
   } else {
     let { data: dayRow } = await supabase
       .from("schedule_days")
@@ -754,27 +856,29 @@ export async function mutateCurriculum(
   const realId = String(hubRow.id);
 
   if (payload.action === "toggle_lesson") {
-    const { data: domRow } = await supabase
+    const { data: domRow, error: fetchErr } = await supabase
       .from("curriculum_domains")
       .select("lessons")
       .eq("id", payload.domainId)
       .eq("hub_id", realId)
       .maybeSingle();
-    if (domRow) {
-      const lessons = (Array.isArray(domRow.lessons) ? domRow.lessons : []) as CurriculumLesson[];
-      const next = lessons.map((l) => (l.id === payload.lessonId ? { ...l, done: payload.done } : l));
-      await supabase
-        .from("curriculum_domains")
-        .update({ lessons: next })
-        .eq("id", payload.domainId)
-        .eq("hub_id", realId);
-    }
+    if (fetchErr) throw new Error(fetchErr.message);
+    if (!domRow) throw new Error("Không tìm thấy chương học.");
+    const lessons = (Array.isArray(domRow.lessons) ? domRow.lessons : []) as CurriculumLesson[];
+    const next = lessons.map((l) => (l.id === payload.lessonId ? { ...l, done: payload.done } : l));
+    const { error: updErr } = await supabase
+      .from("curriculum_domains")
+      .update({ lessons: next })
+      .eq("id", payload.domainId)
+      .eq("hub_id", realId);
+    if (updErr) throw new Error(updErr.message);
   } else if (payload.action === "save_note") {
-    await supabase
+    const { error: noteErr } = await supabase
       .from("curriculum_domains")
       .update({ note: payload.note.slice(0, 12000) })
       .eq("id", payload.domainId)
       .eq("hub_id", realId);
+    if (noteErr) throw new Error(noteErr.message);
   } else {
     await supabase.from("curriculum_domains").insert({
       hub_id: realId,

@@ -16,8 +16,14 @@ export const listProfiles: typeof localStore.listProfiles = (...args) =>
   store().listProfiles(...args);
 export const listHubSummaries: typeof localStore.listHubSummaries = (...args) =>
   store().listHubSummaries(...args);
+export const getHubMeta: typeof localStore.getHubMeta = (...args) =>
+  store().getHubMeta(...args);
 export const getHubBySlugOrId: typeof localStore.getHubBySlugOrId = (...args) =>
   store().getHubBySlugOrId(...args);
+export const toggleScheduleTask: typeof localStore.toggleScheduleTask = (...args) =>
+  store().toggleScheduleTask(...args);
+export const toggleCurriculumLesson: typeof localStore.toggleCurriculumLesson = (...args) =>
+  store().toggleCurriculumLesson(...args);
 export const createHub: typeof localStore.createHub = (...args) =>
   store().createHub(...args);
 export const updateHub: typeof localStore.updateHub = (...args) =>

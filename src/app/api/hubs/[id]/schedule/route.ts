@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
-import { getHubBySlugOrId, mutateSchedule, rescheduleHub } from "@/lib/data/repository";
+import {
+  getHubBySlugOrId,
+  getHubMeta,
+  mutateSchedule,
+  rescheduleHub,
+  toggleScheduleTask,
+} from "@/lib/data/repository";
 import { handleApiError } from "@/lib/api-error";
 
 const SchedulePatchSchema = z.discriminatedUnion("action", [
@@ -40,15 +46,19 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   try {
     const { id } = await context.params;
     const user = await requireUser();
-    const existing = await getHubBySlugOrId(id, user.id);
+    const existing = await getHubMeta(id);
     if (!existing) return NextResponse.json({ error: "Không tìm thấy Study Hub." }, { status: 404 });
     if (existing.ownerId !== user.id && user.role !== "admin") {
       return NextResponse.json({ error: "Không có quyền chỉnh sửa." }, { status: 403 });
     }
     const body = SchedulePatchSchema.parse(await request.json());
+    if (body.action === "toggle_task") {
+      const result = await toggleScheduleTask(existing.id, body.taskId, body.isDone);
+      return NextResponse.json({ ok: true, ...result });
+    }
     const hub = await mutateSchedule(
       existing.id,
-      body.action === "add_task" ? { ...body, resourceUrl: body.resourceUrl || undefined } : body,
+      { ...body, resourceUrl: body.resourceUrl || undefined },
       user.id
     );
     return NextResponse.json({ hub });
