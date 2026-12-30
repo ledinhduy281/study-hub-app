@@ -41,6 +41,21 @@ export function LoginPanel({ currentUser, isLocalPreview }: LoginPanelProps) {
     }
   }
 
+  async function handleSupabaseSignOut() {
+    setLoading(true);
+    setError(null);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      await supabase.auth.signOut();
+      router.push("/");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Đăng xuất thất bại.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleSupabaseSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (isLocalPreview) {
@@ -52,15 +67,25 @@ export function LoginPanel({ currentUser, isLocalPreview }: LoginPanelProps) {
     setMessage(null);
     try {
       const supabase = createSupabaseBrowserClient();
+      const callbackUrl = `${window.location.origin}/auth/callback?next=/dashboard`;
       if (mode === "signin") {
         const { error: authErr } = await supabase.auth.signInWithPassword({ email, password });
         if (authErr) throw authErr;
         router.push("/dashboard");
         router.refresh();
       } else {
-        const { error: authErr } = await supabase.auth.signUp({ email, password });
+        const { data, error: authErr } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: callbackUrl },
+        });
         if (authErr) throw authErr;
-        setMessage("Đã gửi email xác nhận tài khoản. Vui lòng kiểm tra hộp thư.");
+        if (data.session) {
+          router.push("/dashboard");
+          router.refresh();
+        } else {
+          setMessage("Đã gửi email xác nhận tài khoản. Vui lòng kiểm tra hộp thư để hoàn tất đăng ký.");
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại.");
@@ -74,11 +99,19 @@ export function LoginPanel({ currentUser, isLocalPreview }: LoginPanelProps) {
       setError("Cần cấu hình Supabase OAuth credentials để dùng đăng nhập Google.");
       return;
     }
-    const supabase = createSupabaseBrowserClient();
-    await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/dashboard` },
-    });
+    setLoading(true);
+    setError(null);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/auth/callback?next=/dashboard` },
+      });
+      if (oauthErr) throw oauthErr;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể mở đăng nhập Google.");
+      setLoading(false);
+    }
   }
 
   return (
@@ -89,7 +122,7 @@ export function LoginPanel({ currentUser, isLocalPreview }: LoginPanelProps) {
           <p className="text-sm text-[var(--muted)] mt-1">
             {isLocalPreview
               ? "Đang chạy Local Preview (chưa gắn Supabase keys) — chọn tài khoản mẫu bên dưới để kiểm thử cả quyền User và Admin."
-              : "Đồng bộ lộ trình ôn thi, ghi chú giáo án và điểm trắc nghiệm trên mọi thiết bị."}
+              : "Đồng bộ lộ trình ôn thi, ghi chú giáo án và điểm trắc nghiệm trên mọi thiết bị với Supabase Auth."}
           </p>
         </div>
 
@@ -102,17 +135,15 @@ export function LoginPanel({ currentUser, isLocalPreview }: LoginPanelProps) {
               </div>
               <div className="text-xs text-[var(--muted)] truncate">{currentUser.email}</div>
             </div>
-            {isLocalPreview && (
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => handleLocalSwitch("logout")}
-                className="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Đăng xuất</span>
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => (isLocalPreview ? handleLocalSwitch("logout") : handleSupabaseSignOut())}
+              className="btn-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Đăng xuất</span>
+            </button>
           </div>
         )}
 

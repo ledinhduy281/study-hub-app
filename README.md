@@ -29,18 +29,14 @@ Mở `http://localhost:3000`:
 - `/u/duy` — Trang lộ trình công khai
 - `/admin` — Trang quản trị hệ thống (đăng nhập mẫu: `duy@studyhub.local` = `admin`, `linh@studyhub.local` = `user`)
 
-## Kết nối Supabase & Deploy lên Vercel
-1. Tạo project tại [Supabase](https://supabase.com), mở SQL Editor và chạy:
-   - `supabase/migrations/0001_initial_schema.sql`
-   - `supabase/seed.sql` (tùy chọn dữ liệu mẫu)
-2. Sao chép `.env.example` → `.env.local` và điền:
-   ```env
-   NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=xxx
-   SUPABASE_SERVICE_ROLE_KEY=xxx
-   ```
-   Khi 2 biến `NEXT_PUBLIC_SUPABASE_*` được cấu hình, chế độ Local Preview (`/api/auth/local`) **tự động bị khóa (`403`)** và ứng dụng chuyển sang Supabase Auth + Postgres + RLS.
-3. Import repo này vào [Vercel](https://vercel.com), khai báo cùng các biến môi trường và nhấn **Deploy**.
+## Kết nối Supabase & Deploy lên Vercel (Production)
+Dự án production đã được liên kết sẵn với Supabase (`rtlnrmiuyyeyxfccoozz`, region `ap-southeast-1`) và Vercel (`study-hub-app`).
+- **Tự cấp quyền Admin lần đầu:** Tài khoản **đầu tiên** đăng ký qua `/login` sẽ tự động được gán vai trò `admin` (các tài khoản sau mặc định là `user`).
+- **Bảo mật:** Migration [0001_initial_schema.sql](supabase/migrations/0001_initial_schema.sql) đặt helper `SECURITY DEFINER` trong schema riêng `app_auth`, bật RLS trên toàn bộ 10 bảng (38 policies) và khóa `/api/auth/local` (`403`) khi biến môi trường Supabase được bật.
+
+### Thiết lập lại từ đầu trên Supabase khác
+1. Tạo project tại [Supabase](https://supabase.com), chạy `supabase/migrations/0001_initial_schema.sql` và `supabase/seed.sql`.
+2. Điền biến môi trường (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, tùy chọn `SUPABASE_SERVICE_ROLE_KEY`) vào `.env.local` và Vercel.
 
 ## Kiểm thử
 ```bash
