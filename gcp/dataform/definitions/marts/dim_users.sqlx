@@ -1,0 +1,66 @@
+config {
+  type: "table",
+  schema: "studyhub_marts",
+  name: "dim_users",
+  description: "User dimension enriched with study hub adoption, task completion, and telemetry activity.",
+  bigquery: {
+    clusterBy: ["role", "status"]
+  }
+}
+
+WITH hub_agg AS (
+  SELECT
+    owner_id AS user_id,
+    COUNT(*) AS hub_count,
+    COUNTIF(plan_mode = 'self_study') AS self_study_hub_count,
+    COUNTIF(plan_mode = 'exam_prep') AS exam_hub_count,
+    SUM(total_tasks) AS total_tasks,
+    SUM(done_tasks) AS done_tasks,
+    ROUND(SUM(total_hours), 2) AS total_hours,
+    ROUND(SUM(done_hours), 2) AS done_hours
+  FROM ${ref("dim_hubs")}
+  GROUP BY owner_id
+),
+event_agg AS (
+  SELECT
+    user_id,
+    COUNT(*) AS event_count,
+    MAX(created_at) AS last_event_at
+  FROM ${ref("stg_app_events")}
+  WHERE user_id IS NOT NULL
+  GROUP BY user_id
+),
+quiz_agg AS (
+  SELECT
+    user_id,
+    SUM(answered_count) AS quiz_answered_count,
+    SUM(mock_attempt_count) AS quiz_mock_attempts,
+    MAX(updated_at) AS last_quiz_at
+  FROM ${ref("stg_quiz_progress")}
+  GROUP BY user_id
+)
+SELECT
+  p.user_id,
+  p.username,
+  p.display_name,
+  p.email,
+  p.role,
+  p.status,
+  p.created_at,
+  p.signup_date,
+  FORMAT_DATE('%Y-%m', p.signup_date) AS signup_cohort,
+  COALESCE(h.hub_count, 0) AS hub_count,
+  COALESCE(h.self_study_hub_count, 0) AS self_study_hub_count,
+  COALESCE(h.exam_hub_count, 0) AS exam_hub_count,
+  COALESCE(h.total_tasks, 0) AS total_tasks,
+  COALESCE(h.done_tasks, 0) AS done_tasks,
+  COALESCE(h.total_hours, 0.0) AS total_hours,
+  COALESCE(h.done_hours, 0.0) AS done_hours,
+  COALESCE(e.event_count, 0) AS event_count,
+  COALESCE(q.quiz_answered_count, 0) AS quiz_answered_count,
+  COALESCE(q.quiz_mock_attempts, 0) AS quiz_mock_attempts,
+  GREATEST(COALESCE(e.last_event_at, p.created_at), COALESCE(q.last_quiz_at, p.created_at)) AS last_active_at
+FROM ${ref("stg_profiles")} p
+LEFT JOIN hub_agg h ON h.user_id = p.user_id
+LEFT JOIN event_agg e ON e.user_id = p.user_id
+LEFT JOIN quiz_agg q ON q.user_id = p.user_id

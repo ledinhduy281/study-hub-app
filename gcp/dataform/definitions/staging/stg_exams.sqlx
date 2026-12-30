@@ -1,0 +1,30 @@
+config {
+  type: "view",
+  schema: "studyhub_staging",
+  name: "stg_exams",
+  description: "Cleaned exams and self-study GOAL milestones.",
+  columns: {
+    exam_id: "Primary exam/goal UUID",
+    hub_id: "Parent study hub UUID",
+    code: "GOAL for self-study or exam short code",
+    is_self_study_goal: "TRUE when code = 'GOAL'"
+  }
+}
+
+SELECT
+  TRIM(SAFE_CAST(id AS STRING)) AS exam_id,
+  TRIM(SAFE_CAST(hub_id AS STRING)) AS hub_id,
+  TRIM(SAFE_CAST(code AS STRING)) AS code,
+  TRIM(SAFE_CAST(name AS STRING)) AS name,
+  TRIM(SAFE_CAST(tag AS STRING)) AS tag,
+  TRIM(SAFE_CAST(color AS STRING)) AS color,
+  SAFE_CAST(exam_date AS DATE) AS exam_date,
+  COALESCE(NULLIF(TRIM(SAFE_CAST(mode AS STRING)), ''), 'online') AS mode,
+  GREATEST(0.0, COALESCE(SAFE_CAST(est_hours AS FLOAT64), 0.0)) AS est_hours,
+  NULLIF(TRIM(SAFE_CAST(result AS STRING)), '') AS result,
+  COALESCE(SAFE_CAST(is_past AS BOOL), FALSE) AS is_past,
+  UPPER(TRIM(SAFE_CAST(code AS STRING))) = 'GOAL' AS is_self_study_goal,
+  SAFE_CAST(_ingested_at AS TIMESTAMP) AS _ingested_at
+FROM ${ref("exams")}
+WHERE id IS NOT NULL AND TRIM(SAFE_CAST(id AS STRING)) != ''
+QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY SAFE_CAST(_ingested_at AS TIMESTAMP) DESC) = 1

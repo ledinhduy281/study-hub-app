@@ -1,0 +1,29 @@
+config {
+  type: "table",
+  schema: "studyhub_marts",
+  name: "fact_quiz_activity",
+  description: "Quiz progress and accuracy fact table joined with quiz bank metadata.",
+  bigquery: {
+    clusterBy: ["quiz_id", "user_id"]
+  }
+}
+
+SELECT
+  qp.progress_id,
+  qp.quiz_id,
+  qp.user_id,
+  qb.hub_id,
+  qb.title AS quiz_title,
+  qb.question_count,
+  qp.answered_count,
+  qp.wrong_count,
+  qp.bookmark_count,
+  qp.mock_attempt_count,
+  ROUND(
+    SAFE_DIVIDE(GREATEST(qp.answered_count - qp.wrong_count, 0), NULLIF(qp.answered_count, 0)) * 100,
+    1
+  ) AS accuracy_pct,
+  qp.activity_date,
+  qp.updated_at
+FROM ${ref("stg_quiz_progress")} qp
+LEFT JOIN ${ref("stg_quiz_banks")} qb ON qb.quiz_id = qp.quiz_id

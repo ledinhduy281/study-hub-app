@@ -1,0 +1,18 @@
+config {
+  type: "view",
+  schema: "studyhub_staging",
+  name: "stg_schedule_days",
+  description: "Cleaned daily schedule entries (study, exam, rest)."
+}
+
+SELECT
+  TRIM(SAFE_CAST(id AS STRING)) AS day_id,
+  TRIM(SAFE_CAST(hub_id AS STRING)) AS hub_id,
+  SAFE_CAST(date AS DATE) AS schedule_date,
+  COALESCE(NULLIF(TRIM(SAFE_CAST(day_type AS STRING)), ''), 'study') AS day_type,
+  NULLIF(TRIM(SAFE_CAST(exam_id AS STRING)), '') AS exam_id,
+  NULLIF(TRIM(SAFE_CAST(rest_label AS STRING)), '') AS rest_label,
+  SAFE_CAST(_ingested_at AS TIMESTAMP) AS _ingested_at
+FROM ${ref("schedule_days")}
+WHERE id IS NOT NULL AND TRIM(SAFE_CAST(id AS STRING)) != ''
+QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY SAFE_CAST(_ingested_at AS TIMESTAMP) DESC) = 1

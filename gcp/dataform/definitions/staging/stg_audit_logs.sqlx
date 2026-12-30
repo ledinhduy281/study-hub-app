@@ -1,0 +1,21 @@
+config {
+  type: "view",
+  schema: "studyhub_staging",
+  name: "stg_audit_logs",
+  description: "Cleaned admin audit log entries."
+}
+
+SELECT
+  TRIM(SAFE_CAST(id AS STRING)) AS log_id,
+  NULLIF(TRIM(SAFE_CAST(actor_id AS STRING)), '') AS actor_id,
+  TRIM(SAFE_CAST(actor_email AS STRING)) AS actor_email,
+  TRIM(SAFE_CAST(action AS STRING)) AS action,
+  TRIM(SAFE_CAST(target_type AS STRING)) AS target_type,
+  TRIM(SAFE_CAST(target_id AS STRING)) AS target_id,
+  SAFE.PARSE_JSON(metadata) AS metadata_json,
+  SAFE_CAST(created_at AS TIMESTAMP) AS created_at,
+  DATE(SAFE_CAST(created_at AS TIMESTAMP)) AS event_date,
+  SAFE_CAST(_ingested_at AS TIMESTAMP) AS _ingested_at
+FROM ${ref("audit_logs")}
+WHERE id IS NOT NULL AND TRIM(SAFE_CAST(id AS STRING)) != ''
+QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY SAFE_CAST(_ingested_at AS TIMESTAMP) DESC) = 1

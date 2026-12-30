@@ -1,0 +1,22 @@
+config {
+  type: "view",
+  schema: "studyhub_staging",
+  name: "stg_app_events",
+  description: "Cleaned application telemetry events."
+}
+
+SELECT
+  TRIM(SAFE_CAST(id AS STRING)) AS event_id,
+  TRIM(SAFE_CAST(event_name AS STRING)) AS event_name,
+  NULLIF(TRIM(SAFE_CAST(user_id AS STRING)), '') AS user_id,
+  NULLIF(TRIM(SAFE_CAST(path AS STRING)), '') AS path,
+  NULLIF(TRIM(SAFE_CAST(hub_id AS STRING)), '') AS hub_id,
+  NULLIF(TRIM(SAFE_CAST(template_id AS STRING)), '') AS template_id,
+  COALESCE(NULLIF(TRIM(SAFE_CAST(category AS STRING)), ''), 'general') AS category,
+  SAFE.PARSE_JSON(metadata) AS metadata_json,
+  SAFE_CAST(created_at AS TIMESTAMP) AS created_at,
+  DATE(SAFE_CAST(created_at AS TIMESTAMP)) AS event_date,
+  SAFE_CAST(_ingested_at AS TIMESTAMP) AS _ingested_at
+FROM ${ref("app_events")}
+WHERE id IS NOT NULL AND TRIM(SAFE_CAST(id AS STRING)) != ''
+QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY SAFE_CAST(_ingested_at AS TIMESTAMP) DESC) = 1

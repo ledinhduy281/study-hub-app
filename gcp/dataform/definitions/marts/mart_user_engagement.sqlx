@@ -1,0 +1,31 @@
+config {
+  type: "table",
+  schema: "studyhub_marts",
+  name: "mart_user_engagement",
+  description: "Ranked learner engagement summary with days since signup and last activity."
+}
+
+SELECT
+  user_id,
+  username,
+  display_name,
+  email,
+  role,
+  status,
+  signup_date,
+  signup_cohort,
+  hub_count,
+  self_study_hub_count,
+  exam_hub_count,
+  total_tasks,
+  done_tasks,
+  total_hours,
+  done_hours,
+  ROUND(SAFE_DIVIDE(done_hours, NULLIF(total_hours, 0.0)) * 100, 1) AS completion_pct,
+  event_count,
+  quiz_answered_count,
+  quiz_mock_attempts,
+  last_active_at,
+  DATE_DIFF(CURRENT_DATE('Asia/Ho_Chi_Minh'), DATE(last_active_at), DAY) AS days_since_active
+FROM ${ref("dim_users")}
+ORDER BY done_hours DESC, event_count DESC, created_at DESC

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, LayoutDashboard, Library, ShieldCheck, UserCircle2 } from "lucide-react";
+import { BookOpen, LayoutDashboard, Library, UserCircle2 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle, useLang } from "@/components/LanguageProvider";
 import type { Profile } from "@/types/domain";
@@ -19,9 +19,6 @@ export function Navbar({ user, isLocalPreview }: NavbarProps) {
   const navItems = [
     { href: "/dashboard", label: t.nav.myPlans, icon: LayoutDashboard },
     { href: "/templates", label: t.nav.templates, icon: Library },
-    ...(user?.role === "admin"
-      ? [{ href: "/admin", label: t.nav.admin, icon: ShieldCheck }]
-      : []),
   ];
 
   return (

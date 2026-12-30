@@ -1,0 +1,74 @@
+config {
+  type: "table",
+  schema: "studyhub_marts",
+  name: "dim_hubs",
+  description: "Study hub dimension with inferred self_study vs exam_prep mode and task progress metrics.",
+  bigquery: {
+    clusterBy: ["category", "plan_mode"]
+  }
+}
+
+WITH exam_agg AS (
+  SELECT
+    hub_id,
+    COUNT(*) AS exam_count,
+    COUNTIF(is_self_study_goal) AS goal_count,
+    COUNTIF(result = 'pass') AS passed_count,
+    MIN(exam_date) AS first_target_date,
+    MAX(exam_date) AS last_target_date
+  FROM ${ref("stg_exams")}
+  GROUP BY hub_id
+),
+domain_agg AS (
+  SELECT
+    hub_id,
+    COUNT(*) AS domain_count,
+    SUM(lesson_count) AS total_lessons,
+    SUM(completed_lesson_count) AS completed_lessons
+  FROM ${ref("stg_curriculum_domains")}
+  GROUP BY hub_id
+),
+task_agg AS (
+  SELECT
+    hub_id,
+    COUNT(*) AS total_tasks,
+    COUNTIF(is_done) AS done_tasks,
+    ROUND(SUM(hours), 2) AS total_hours,
+    ROUND(SUM(IF(is_done, hours, 0.0)), 2) AS done_hours
+  FROM ${ref("stg_schedule_tasks")}
+  GROUP BY hub_id
+)
+SELECT
+  h.hub_id,
+  h.owner_id,
+  h.slug,
+  h.title,
+  h.category,
+  h.is_public,
+  h.start_date,
+  h.weekday_hours,
+  h.weekend_hours,
+  h.cloned_from_template_id,
+  h.created_at,
+  h.created_date,
+  h.updated_at,
+  CASE
+    WHEN COALESCE(e.exam_count, 0) > 0 AND e.goal_count = e.exam_count THEN 'self_study'
+    ELSE 'exam_prep'
+  END AS plan_mode,
+  COALESCE(e.exam_count, 0) AS exam_count,
+  COALESCE(e.passed_count, 0) AS passed_count,
+  e.first_target_date,
+  e.last_target_date,
+  COALESCE(d.domain_count, 0) AS domain_count,
+  COALESCE(d.total_lessons, 0) AS total_lessons,
+  COALESCE(d.completed_lessons, 0) AS completed_lessons,
+  COALESCE(t.total_tasks, 0) AS total_tasks,
+  COALESCE(t.done_tasks, 0) AS done_tasks,
+  COALESCE(t.total_hours, 0.0) AS total_hours,
+  COALESCE(t.done_hours, 0.0) AS done_hours,
+  ROUND(SAFE_DIVIDE(COALESCE(t.done_hours, 0.0), NULLIF(COALESCE(t.total_hours, 0.0), 0.0)) * 100, 1) AS completion_pct
+FROM ${ref("stg_study_hubs")} h
+LEFT JOIN exam_agg e ON e.hub_id = h.hub_id
+LEFT JOIN domain_agg d ON d.hub_id = h.hub_id
+LEFT JOIN task_agg t ON t.hub_id = h.hub_id

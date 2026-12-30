@@ -1,0 +1,33 @@
+config {
+  type: "view",
+  schema: "studyhub_staging",
+  name: "stg_curriculum_domains",
+  description: "Cleaned curriculum domains and chapter lesson counts parsed safely from JSON."
+}
+
+WITH cleaned AS (
+  SELECT
+    TRIM(SAFE_CAST(id AS STRING)) AS domain_id,
+    TRIM(SAFE_CAST(hub_id AS STRING)) AS hub_id,
+    NULLIF(TRIM(SAFE_CAST(exam_id AS STRING)), '') AS exam_id,
+    TRIM(SAFE_CAST(title AS STRING)) AS title,
+    SAFE.PARSE_JSON(lessons) AS lessons_json,
+    COALESCE(SAFE_CAST(position AS INT64), 0) AS position,
+    SAFE_CAST(_ingested_at AS TIMESTAMP) AS _ingested_at
+  FROM ${ref("curriculum_domains")}
+  WHERE id IS NOT NULL AND TRIM(SAFE_CAST(id AS STRING)) != ''
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY SAFE_CAST(_ingested_at AS TIMESTAMP) DESC) = 1
+)
+SELECT
+  domain_id,
+  hub_id,
+  exam_id,
+  title,
+  COALESCE(ARRAY_LENGTH(JSON_QUERY_ARRAY(lessons_json)), 0) AS lesson_count,
+  COALESCE((
+    SELECT COUNTIF(LOWER(JSON_VALUE(item, '$.done')) = 'true')
+    FROM UNNEST(JSON_QUERY_ARRAY(lessons_json)) AS item
+  ), 0) AS completed_lesson_count,
+  position,
+  _ingested_at
+FROM cleaned

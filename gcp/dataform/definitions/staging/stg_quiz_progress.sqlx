@@ -1,0 +1,34 @@
+config {
+  type: "view",
+  schema: "studyhub_staging",
+  name: "stg_quiz_progress",
+  description: "Cleaned quiz attempt progress parsed safely from JSON fields."
+}
+
+WITH base AS (
+  SELECT
+    TRIM(SAFE_CAST(id AS STRING)) AS progress_id,
+    TRIM(SAFE_CAST(quiz_id AS STRING)) AS quiz_id,
+    TRIM(SAFE_CAST(user_id AS STRING)) AS user_id,
+    SAFE.PARSE_JSON(answers) AS answers_json,
+    SAFE.PARSE_JSON(wrong_ids) AS wrong_json,
+    SAFE.PARSE_JSON(bookmarks) AS bookmarks_json,
+    SAFE.PARSE_JSON(exam_attempts) AS attempts_json,
+    SAFE_CAST(updated_at AS TIMESTAMP) AS updated_at,
+    SAFE_CAST(_ingested_at AS TIMESTAMP) AS _ingested_at
+  FROM ${ref("quiz_progress")}
+  WHERE id IS NOT NULL AND TRIM(SAFE_CAST(id AS STRING)) != ''
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY SAFE_CAST(_ingested_at AS TIMESTAMP) DESC) = 1
+)
+SELECT
+  progress_id,
+  quiz_id,
+  user_id,
+  COALESCE(ARRAY_LENGTH(JSON_KEYS(answers_json, 1)), 0) AS answered_count,
+  COALESCE(ARRAY_LENGTH(JSON_QUERY_ARRAY(wrong_json)), 0) AS wrong_count,
+  COALESCE(ARRAY_LENGTH(JSON_QUERY_ARRAY(bookmarks_json)), 0) AS bookmark_count,
+  COALESCE(ARRAY_LENGTH(JSON_QUERY_ARRAY(attempts_json)), 0) AS mock_attempt_count,
+  updated_at,
+  DATE(updated_at) AS activity_date,
+  _ingested_at
+FROM base

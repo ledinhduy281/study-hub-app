@@ -1,0 +1,33 @@
+config {
+  type: "view",
+  schema: "studyhub_staging",
+  name: "stg_study_hubs",
+  description: "Cleaned and deduplicated study hubs/plans.",
+  columns: {
+    hub_id: "Primary hub UUID",
+    owner_id: "Owner user UUID",
+    category: "Canonical category ID (medicine, data-ai, cloud, etc.)",
+    is_public: "Whether plan is publicly shared",
+    start_date: "Plan start date",
+    created_at: "Creation timestamp"
+  }
+}
+
+SELECT
+  TRIM(SAFE_CAST(id AS STRING)) AS hub_id,
+  TRIM(SAFE_CAST(owner_id AS STRING)) AS owner_id,
+  TRIM(SAFE_CAST(slug AS STRING)) AS slug,
+  TRIM(SAFE_CAST(title AS STRING)) AS title,
+  COALESCE(NULLIF(TRIM(SAFE_CAST(category AS STRING)), ''), 'general') AS category,
+  SAFE_CAST(start_date AS DATE) AS start_date,
+  COALESCE(SAFE_CAST(weekday_hours AS FLOAT64), 0.0) AS weekday_hours,
+  COALESCE(SAFE_CAST(weekend_hours AS FLOAT64), 0.0) AS weekend_hours,
+  COALESCE(SAFE_CAST(is_public AS BOOL), FALSE) AS is_public,
+  NULLIF(TRIM(SAFE_CAST(cloned_from_template_id AS STRING)), '') AS cloned_from_template_id,
+  SAFE_CAST(created_at AS TIMESTAMP) AS created_at,
+  DATE(SAFE_CAST(created_at AS TIMESTAMP)) AS created_date,
+  SAFE_CAST(updated_at AS TIMESTAMP) AS updated_at,
+  SAFE_CAST(_ingested_at AS TIMESTAMP) AS _ingested_at
+FROM ${ref("study_hubs")}
+WHERE id IS NOT NULL AND TRIM(SAFE_CAST(id AS STRING)) != ''
+QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY SAFE_CAST(_ingested_at AS TIMESTAMP) DESC) = 1

@@ -1,0 +1,31 @@
+config {
+  type: "table",
+  schema: "studyhub_marts",
+  name: "fact_study_tasks",
+  description: "Study task grain fact table partitioned by scheduled task date.",
+  bigquery: {
+    partitionBy: "task_date",
+    clusterBy: ["category", "plan_mode"]
+  }
+}
+
+SELECT
+  t.task_id,
+  t.day_id,
+  t.hub_id,
+  h.owner_id AS user_id,
+  t.exam_id,
+  d.schedule_date AS task_date,
+  h.category,
+  h.plan_mode,
+  e.tag AS goal_tag,
+  e.is_self_study_goal,
+  t.title AS task_title,
+  t.hours,
+  t.is_done,
+  IF(t.is_done, t.hours, 0.0) AS completed_hours,
+  COALESCE(EXTRACT(DAYOFWEEK FROM d.schedule_date) IN (1, 7), FALSE) AS is_weekend
+FROM ${ref("stg_schedule_tasks")} t
+LEFT JOIN ${ref("stg_schedule_days")} d ON d.day_id = t.day_id
+LEFT JOIN ${ref("dim_hubs")} h ON h.hub_id = t.hub_id
+LEFT JOIN ${ref("stg_exams")} e ON e.exam_id = t.exam_id

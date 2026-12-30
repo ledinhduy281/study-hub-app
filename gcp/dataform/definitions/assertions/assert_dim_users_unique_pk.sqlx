@@ -1,0 +1,11 @@
+config {
+  type: "assertion",
+  schema: "studyhub_marts",
+  name: "assert_dim_users_unique_pk",
+  description: "Ensures user_id is unique and non-null in dim_users."
+}
+
+SELECT user_id, COUNT(*) AS cnt
+FROM ${ref("dim_users")}
+GROUP BY user_id
+HAVING user_id IS NULL OR cnt > 1

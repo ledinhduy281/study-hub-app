@@ -1,0 +1,20 @@
+config {
+  type: "view",
+  schema: "studyhub_staging",
+  name: "stg_quiz_banks",
+  description: "Cleaned quiz banks with safe JSON question count."
+}
+
+SELECT
+  TRIM(SAFE_CAST(id AS STRING)) AS quiz_id,
+  NULLIF(TRIM(SAFE_CAST(owner_id AS STRING)), '') AS owner_id,
+  NULLIF(TRIM(SAFE_CAST(hub_id AS STRING)), '') AS hub_id,
+  TRIM(SAFE_CAST(title AS STRING)) AS title,
+  COALESCE(SAFE_CAST(pass_threshold AS INT64), 70) AS pass_threshold,
+  COALESCE(ARRAY_LENGTH(JSON_QUERY_ARRAY(SAFE.PARSE_JSON(questions))), 0) AS question_count,
+  COALESCE(SAFE_CAST(is_public AS BOOL), FALSE) AS is_public,
+  SAFE_CAST(created_at AS TIMESTAMP) AS created_at,
+  SAFE_CAST(_ingested_at AS TIMESTAMP) AS _ingested_at
+FROM ${ref("quiz_banks")}
+WHERE id IS NOT NULL AND TRIM(SAFE_CAST(id AS STRING)) != ''
+QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY SAFE_CAST(_ingested_at AS TIMESTAMP) DESC) = 1

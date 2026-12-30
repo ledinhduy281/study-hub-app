@@ -1,0 +1,26 @@
+config {
+  type: "table",
+  schema: "studyhub_marts",
+  name: "mart_pipeline_health",
+  description: "Warehouse row count and freshness monitoring across bronze, silver, and gold layers."
+}
+
+SELECT 'gold' AS layer, 'dim_users' AS table_name, COUNT(*) AS row_count, MAX(created_at) AS last_updated_at FROM ${ref("dim_users")}
+UNION ALL
+SELECT 'gold', 'dim_hubs', COUNT(*), MAX(updated_at) FROM ${ref("dim_hubs")}
+UNION ALL
+SELECT 'gold', 'dim_templates', COUNT(*), MAX(updated_at) FROM ${ref("dim_templates")}
+UNION ALL
+SELECT 'gold', 'fact_study_tasks', COUNT(*), CAST(MAX(task_date) AS TIMESTAMP) FROM ${ref("fact_study_tasks")}
+UNION ALL
+SELECT 'gold', 'fact_user_events', COUNT(*), MAX(created_at) FROM ${ref("fact_user_events")}
+UNION ALL
+SELECT 'gold', 'fact_quiz_activity', COUNT(*), MAX(updated_at) FROM ${ref("fact_quiz_activity")}
+UNION ALL
+SELECT 'gold', 'mart_daily_kpis', COUNT(*), CAST(MAX(metric_date) AS TIMESTAMP) FROM ${ref("mart_daily_kpis")}
+UNION ALL
+SELECT 'gold', 'mart_category_breakdown', COUNT(*), CURRENT_TIMESTAMP() FROM ${ref("mart_category_breakdown")}
+UNION ALL
+SELECT 'silver', 'stg_audit_logs', COUNT(*), MAX(created_at) FROM ${ref("stg_audit_logs")}
+UNION ALL
+SELECT 'silver', 'stg_curriculum_domains', COUNT(*), MAX(_ingested_at) FROM ${ref("stg_curriculum_domains")}

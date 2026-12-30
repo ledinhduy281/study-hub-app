@@ -1,0 +1,14 @@
+config {
+  type: "assertion",
+  schema: "studyhub_marts",
+  name: "assert_fact_tasks_valid_bounds",
+  description: "Ensures task hours are non-negative and hub completion percentages stay within 0..100."
+}
+
+SELECT 'negative_hours' AS issue, CAST(task_id AS STRING) AS ref_id
+FROM ${ref("fact_study_tasks")}
+WHERE hours < 0
+UNION ALL
+SELECT 'invalid_completion_pct', CAST(hub_id AS STRING)
+FROM ${ref("dim_hubs")}
+WHERE completion_pct IS NOT NULL AND (completion_pct < 0 OR completion_pct > 100)

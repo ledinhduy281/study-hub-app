@@ -1,0 +1,50 @@
+config {
+  type: "table",
+  schema: "studyhub_marts",
+  name: "mart_category_breakdown",
+  description: "Category-level adoption, self-study vs exam-prep mix, and task completion rollup."
+}
+
+WITH categories AS (
+  SELECT cat AS category
+  FROM UNNEST(['medicine', 'data-ai', 'cloud', 'language', 'software', 'business', 'academic', 'general']) AS cat
+),
+hub_cat AS (
+  SELECT
+    category,
+    COUNT(*) AS hub_count,
+    COUNTIF(plan_mode = 'self_study') AS self_study_count,
+    COUNTIF(plan_mode = 'exam_prep') AS exam_prep_count,
+    SUM(total_tasks) AS total_tasks,
+    SUM(done_tasks) AS done_tasks,
+    ROUND(SUM(total_hours), 2) AS total_hours,
+    ROUND(SUM(done_hours), 2) AS done_hours
+  FROM ${ref("dim_hubs")}
+  GROUP BY category
+),
+tpl_cat AS (
+  SELECT
+    category,
+    COUNT(*) AS template_count,
+    COUNTIF(status = 'published') AS published_template_count,
+    SUM(clone_count) AS template_uses
+  FROM ${ref("dim_templates")}
+  GROUP BY category
+)
+SELECT
+  c.category,
+  COALESCE(h.hub_count, 0) AS hub_count,
+  COALESCE(h.self_study_count, 0) AS self_study_count,
+  COALESCE(h.exam_prep_count, 0) AS exam_prep_count,
+  COALESCE(t.template_count, 0) AS template_count,
+  COALESCE(t.published_template_count, 0) AS published_template_count,
+  COALESCE(t.template_uses, 0) AS template_uses,
+  COALESCE(h.total_tasks, 0) AS total_tasks,
+  COALESCE(h.done_tasks, 0) AS done_tasks,
+  COALESCE(h.total_hours, 0.0) AS total_hours,
+  COALESCE(h.done_hours, 0.0) AS done_hours,
+  ROUND(SAFE_DIVIDE(COALESCE(h.done_hours, 0.0), NULLIF(COALESCE(h.total_hours, 0.0), 0.0)) * 100, 1) AS completion_pct
+FROM categories c
+LEFT JOIN hub_cat h ON h.category = c.category
+LEFT JOIN tpl_cat t ON t.category = c.category
+ORDER BY template_count DESC, hub_count DESC, c.category

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { handleApiError } from "@/lib/api-error";
+import { recordAppEvent } from "@/lib/telemetry";
 import {
   MAX_UPLOAD_BYTES,
   parseTextToStudySections,
@@ -49,11 +50,18 @@ export async function POST(request: Request) {
       const title = typeof rawTitle === "string" ? rawTitle : undefined;
 
       try {
+        const user = await requireUser();
         const parsed = await parseUploadedDocument({
           buffer,
           fileName: file.name,
           title,
           pace,
+        });
+        await recordAppEvent({
+          eventName: "document_parsed",
+          userId: user.id,
+          path: "/dashboard",
+          metadata: { sourceType: parsed.sourceType, sections: parsed.sections.length, pace },
         });
         return NextResponse.json({ parsed });
       } catch (parseErr) {

@@ -1,0 +1,30 @@
+config {
+  type: "view",
+  schema: "studyhub_staging",
+  name: "stg_profiles",
+  description: "Cleaned and deduplicated user profiles.",
+  columns: {
+    user_id: "Primary user UUID",
+    username: "Public handle",
+    display_name: "Display name (trimmed, case preserved)",
+    email: "User email (trimmed)",
+    role: "user or admin",
+    status: "active or suspended",
+    created_at: "Account creation timestamp",
+    signup_date: "UTC date of account creation"
+  }
+}
+
+SELECT
+  TRIM(SAFE_CAST(id AS STRING)) AS user_id,
+  TRIM(SAFE_CAST(username AS STRING)) AS username,
+  TRIM(SAFE_CAST(display_name AS STRING)) AS display_name,
+  TRIM(SAFE_CAST(email AS STRING)) AS email,
+  COALESCE(NULLIF(TRIM(SAFE_CAST(role AS STRING)), ''), 'user') AS role,
+  COALESCE(NULLIF(TRIM(SAFE_CAST(status AS STRING)), ''), 'active') AS status,
+  SAFE_CAST(created_at AS TIMESTAMP) AS created_at,
+  DATE(SAFE_CAST(created_at AS TIMESTAMP)) AS signup_date,
+  SAFE_CAST(_ingested_at AS TIMESTAMP) AS _ingested_at
+FROM ${ref("profiles")}
+WHERE id IS NOT NULL AND TRIM(SAFE_CAST(id AS STRING)) != ''
+QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY SAFE_CAST(_ingested_at AS TIMESTAMP) DESC) = 1

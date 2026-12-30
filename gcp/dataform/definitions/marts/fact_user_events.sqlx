@@ -1,0 +1,25 @@
+config {
+  type: "table",
+  schema: "studyhub_marts",
+  name: "fact_user_events",
+  description: "Telemetry event fact table partitioned by UTC event date.",
+  bigquery: {
+    partitionBy: "event_date",
+    clusterBy: ["event_name", "category"]
+  }
+}
+
+SELECT
+  event_id,
+  event_name,
+  user_id,
+  path,
+  hub_id,
+  template_id,
+  category,
+  JSON_VALUE(metadata_json, '$.source') AS source,
+  JSON_VALUE(metadata_json, '$.slug') AS slug,
+  metadata_json,
+  created_at,
+  event_date
+FROM ${ref("stg_app_events")}

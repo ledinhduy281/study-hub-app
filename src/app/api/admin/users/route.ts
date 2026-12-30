@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth/session";
+import {
+  callSupabaseAdminRpc,
+  getAdminInternalSecret,
+  requireStandaloneAdmin,
+} from "@/lib/auth/admin-session";
 import { adminUpdateUser, listProfiles } from "@/lib/data/repository";
 import { handleApiError } from "@/lib/api-error";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import type { Profile } from "@/types/domain";
 
 const PatchUserSchema = z.object({
   userId: z.string().min(1),
@@ -12,7 +18,13 @@ const PatchUserSchema = z.object({
 
 export async function GET() {
   try {
-    await requireAdmin();
+    await requireStandaloneAdmin();
+    if (isSupabaseConfigured() && getAdminInternalSecret()) {
+      const snap = await callSupabaseAdminRpc<{ users: unknown }>("admin_ops_snapshot", {
+        p_secret: getAdminInternalSecret(),
+      });
+      return NextResponse.json({ users: snap.users });
+    }
     const users = await listProfiles();
     return NextResponse.json({ users });
   } catch (err) {
@@ -22,17 +34,33 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    const admin = await requireAdmin();
+    await requireStandaloneAdmin();
     const body = PatchUserSchema.parse(await request.json());
 
-    if (body.userId === admin.id && (body.status === "suspended" || body.role === "user")) {
-      return NextResponse.json(
-        { error: "Không thể tự khóa hoặc hạ quyền chính tài khoản quản trị đang đăng nhập." },
-        { status: 400 }
-      );
+    if (isSupabaseConfigured() && getAdminInternalSecret()) {
+      const updated = await callSupabaseAdminRpc<Profile | null>("admin_manage_user", {
+        p_secret: getAdminInternalSecret(),
+        p_user_id: body.userId,
+        p_role: body.role || null,
+        p_status: body.status || null,
+      });
+      if (!updated) {
+        return NextResponse.json({ error: "Không tìm thấy người dùng." }, { status: 404 });
+      }
+      return NextResponse.json({ user: updated });
     }
 
-    const updated = await adminUpdateUser(admin, body.userId, {
+    const fakeAdmin: Profile = {
+      id: "standalone-admin",
+      username: "admin",
+      displayName: "Admin",
+      email: "admin@studyhub.studio",
+      role: "admin",
+      status: "active",
+      bio: "",
+      createdAt: new Date().toISOString(),
+    };
+    const updated = await adminUpdateUser(fakeAdmin, body.userId, {
       role: body.role,
       status: body.status,
     });

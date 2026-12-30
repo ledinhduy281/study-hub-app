@@ -1,0 +1,59 @@
+config {
+  type: "view",
+  schema: "studyhub_staging",
+  name: "stg_templates",
+  description: "Cleaned study plan templates with inferred self_study vs exam_prep mode."
+}
+
+WITH base AS (
+  SELECT
+    TRIM(SAFE_CAST(id AS STRING)) AS template_id,
+    TRIM(SAFE_CAST(slug AS STRING)) AS slug,
+    NULLIF(TRIM(SAFE_CAST(author_id AS STRING)), '') AS author_id,
+    TRIM(SAFE_CAST(author_name AS STRING)) AS author_name,
+    TRIM(SAFE_CAST(title AS STRING)) AS title,
+    COALESCE(NULLIF(TRIM(SAFE_CAST(category AS STRING)), ''), 'general') AS category,
+    COALESCE(NULLIF(TRIM(SAFE_CAST(difficulty AS STRING)), ''), 'Intermediate') AS difficulty,
+    GREATEST(0.0, COALESCE(SAFE_CAST(total_hours AS FLOAT64), 0.0)) AS total_hours,
+    GREATEST(0, COALESCE(SAFE_CAST(exam_count AS INT64), 0)) AS exam_count,
+    COALESCE(NULLIF(TRIM(SAFE_CAST(status AS STRING)), ''), 'draft') AS status,
+    COALESCE(SAFE_CAST(is_featured AS BOOL), FALSE) AS is_featured,
+    COALESCE(SAFE_CAST(is_official AS BOOL), FALSE) AS is_official,
+    GREATEST(0, COALESCE(SAFE_CAST(clone_count AS INT64), 0)) AS clone_count,
+    SAFE.PARSE_JSON(payload) AS payload_json,
+    SAFE_CAST(created_at AS TIMESTAMP) AS created_at,
+    SAFE_CAST(updated_at AS TIMESTAMP) AS updated_at,
+    SAFE_CAST(_ingested_at AS TIMESTAMP) AS _ingested_at
+  FROM ${ref("templates")}
+  WHERE id IS NOT NULL AND TRIM(SAFE_CAST(id AS STRING)) != ''
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY SAFE_CAST(_ingested_at AS TIMESTAMP) DESC) = 1
+)
+SELECT
+  template_id,
+  slug,
+  author_id,
+  author_name,
+  title,
+  category,
+  difficulty,
+  total_hours,
+  exam_count,
+  status,
+  is_featured,
+  is_official,
+  clone_count,
+  CASE
+    WHEN COALESCE(ARRAY_LENGTH(JSON_QUERY_ARRAY(payload_json, '$.exams')), 0) > 0
+      AND NOT EXISTS (
+        SELECT 1
+        FROM UNNEST(JSON_QUERY_ARRAY(payload_json, '$.exams')) AS ex
+        WHERE UPPER(COALESCE(JSON_VALUE(ex, '$.code'), '')) != 'GOAL'
+      )
+    THEN 'self_study'
+    ELSE 'exam_prep'
+  END AS plan_mode,
+  created_at,
+  DATE(created_at) AS created_date,
+  updated_at,
+  _ingested_at
+FROM base

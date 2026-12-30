@@ -1,0 +1,20 @@
+config {
+  type: "view",
+  schema: "studyhub_staging",
+  name: "stg_schedule_tasks",
+  description: "Cleaned study task items with non-negative duration."
+}
+
+SELECT
+  TRIM(SAFE_CAST(id AS STRING)) AS task_id,
+  TRIM(SAFE_CAST(day_id AS STRING)) AS day_id,
+  TRIM(SAFE_CAST(hub_id AS STRING)) AS hub_id,
+  NULLIF(TRIM(SAFE_CAST(exam_id AS STRING)), '') AS exam_id,
+  TRIM(SAFE_CAST(title AS STRING)) AS title,
+  GREATEST(0.0, COALESCE(SAFE_CAST(hours AS FLOAT64), 0.0)) AS hours,
+  COALESCE(SAFE_CAST(is_done AS BOOL), FALSE) AS is_done,
+  COALESCE(SAFE_CAST(position AS INT64), 0) AS position,
+  SAFE_CAST(_ingested_at AS TIMESTAMP) AS _ingested_at
+FROM ${ref("schedule_tasks")}
+WHERE id IS NOT NULL AND TRIM(SAFE_CAST(id AS STRING)) != ''
+QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY SAFE_CAST(_ingested_at AS TIMESTAMP) DESC) = 1

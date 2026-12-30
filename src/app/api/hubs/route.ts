@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { createHub, listHubSummaries } from "@/lib/data/repository";
 import { handleApiError } from "@/lib/api-error";
+import { recordAppEvent } from "@/lib/telemetry";
 
 const CreateHubSchema = z.object({
   title: z.string().min(2).max(120),
@@ -76,6 +77,14 @@ export async function POST(request: Request) {
         ...ex,
         mapUrl: ex.mapUrl || undefined,
       })),
+    });
+    await recordAppEvent({
+      eventName: body.exams.every((e) => e.code === "GOAL") ? "self_study_hub_created" : "exam_hub_created",
+      userId: user.id,
+      hubId: hub.id,
+      category: hub.category,
+      path: `/hubs/${hub.slug}`,
+      metadata: { examCount: body.exams.length },
     });
     return NextResponse.json({ hub }, { status: 201 });
   } catch (err) {

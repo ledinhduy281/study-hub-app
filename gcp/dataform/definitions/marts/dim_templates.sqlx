@@ -1,0 +1,28 @@
+config {
+  type: "table",
+  schema: "studyhub_marts",
+  name: "dim_templates",
+  description: "Template catalog dimension for library analytics.",
+  bigquery: {
+    clusterBy: ["category", "status"]
+  }
+}
+
+SELECT
+  template_id,
+  slug,
+  author_name,
+  title,
+  category,
+  difficulty,
+  plan_mode,
+  total_hours,
+  exam_count,
+  status,
+  is_featured,
+  is_official,
+  clone_count,
+  created_at,
+  created_date,
+  updated_at
+FROM ${ref("stg_templates")}

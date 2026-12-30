@@ -1,0 +1,19 @@
+config {
+  type: "table",
+  schema: "studyhub_marts",
+  name: "dim_date",
+  description: "Calendar dimension table from 2026-12-01 to 2027-12-31.",
+  bigquery: {
+    clusterBy: ["year", "month"]
+  }
+}
+
+SELECT
+  d AS date_day,
+  EXTRACT(YEAR FROM d) AS year,
+  EXTRACT(MONTH FROM d) AS month,
+  FORMAT_DATE('%Y-%m', d) AS year_month,
+  DATE_TRUNC(d, WEEK(MONDAY)) AS week_start,
+  FORMAT_DATE('%a', d) AS day_name,
+  EXTRACT(DAYOFWEEK FROM d) IN (1, 7) AS is_weekend
+FROM UNNEST(GENERATE_DATE_ARRAY('2026-12-01', '2027-12-31')) AS d
