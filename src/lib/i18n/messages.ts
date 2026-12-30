@@ -76,6 +76,8 @@ export const MESSAGES = {
       password: "Mật khẩu",
       submitSignIn: "Đăng nhập bằng Email",
       submitSignUp: "Đăng ký tài khoản mới",
+      google: "Tiếp tục với Google",
+      orDivider: "hoặc",
       verifyEmail:
         "Đã gửi email xác nhận tài khoản. Vui lòng kiểm tra hộp thư để hoàn tất đăng ký.",
       localTitle: "Chuyển nhanh tài khoản mẫu",
@@ -409,6 +411,8 @@ export const MESSAGES = {
       password: "Password",
       submitSignIn: "Sign in with Email",
       submitSignUp: "Create account",
+      google: "Continue with Google",
+      orDivider: "or",
       verifyEmail:
         "Verification email sent. Please check your inbox to finish signing up.",
       localTitle: "Quick demo account switcher",
