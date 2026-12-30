@@ -3,6 +3,17 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export async function middleware(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  const authCode = request.nextUrl.searchParams.get("code");
+
+  // Forward Supabase auth/confirmation callbacks landing on root "/" to "/auth/callback"
+  if (path === "/" && authCode) {
+    const callbackUrl = new URL("/auth/callback", request.url);
+    callbackUrl.searchParams.set("code", authCode);
+    callbackUrl.searchParams.set("next", request.nextUrl.searchParams.get("next") || "/dashboard");
+    return NextResponse.redirect(callbackUrl);
+  }
+
   if (!isSupabaseConfigured()) {
     return NextResponse.next();
   }
@@ -33,7 +44,6 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
   if (!user && (path.startsWith("/dashboard") || path.startsWith("/admin"))) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", path);
@@ -44,5 +54,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/admin/:path*"],
+  matcher: ["/", "/dashboard/:path*", "/admin/:path*"],
 };
