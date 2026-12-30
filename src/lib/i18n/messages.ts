@@ -23,14 +23,14 @@ export const MESSAGES = {
     },
     home: {
       eyebrow: "Lập kế hoạch tự học & ôn thi cho mọi lĩnh vực",
-      title: "Tự tạo lịch học gọn gàng từ tài liệu hoặc mục tiêu thi cử.",
+      title: "Tự tạo lịch học gọn gàng từ tài liệu hoặc mục tiêu thi\u00A0cử.",
       subtitle:
-        "Tải lên PDF/Word, dán mục lục sách hoặc thêm các kỳ thi — web tự động chia lịch học theo thời gian rảnh, lưu ghi chú bài học, luyện trắc nghiệm và chia sẻ dễ dàng.",
+        "Tải PDF/Word, dán mục lục hoặc thêm kỳ thi — tự động chia lịch theo giờ rảnh, lưu ghi chú, luyện trắc nghiệm và chia sẻ dễ\u00A0dàng.",
       ctaStart: "Bắt đầu miễn phí",
       ctaPlans: "Vào lộ trình của tôi",
       ctaTemplates: "Xem mẫu lộ trình",
       featuredTitle: "Mẫu lộ trình nổi bật",
-      featuredSub: "Chọn một mẫu tự học hoặc ôn thi có sẵn, sau đó chỉnh lại ngày bắt đầu và số giờ học.",
+      featuredSub: "Chọn một mẫu tự học hoặc ôn thi có sẵn, sau đó chỉnh lại ngày bắt đầu và số giờ\u00A0học.",
       viewAll: "Xem tất cả mẫu",
       usesSuffix: "lượt dùng",
       useTemplate: "Dùng mẫu này",
@@ -49,7 +49,7 @@ export const MESSAGES = {
           desc: "Đăng nhập để tiến độ học, ghi chú và kết quả luyện đề luôn đồng bộ giữa điện thoại và máy tính.",
         },
         {
-          title: "Chia sẻ & dùng lại dễ dàng",
+          title: "Chia sẻ & dùng lại dễ\u00A0dàng",
           desc: "Gửi link lộ trình của bạn cho bạn bè xem và lưu về tài khoản để tự học chỉ với 1 bấm.",
         },
         {
@@ -400,7 +400,7 @@ export const MESSAGES = {
       eyebrow: "Study planning for any field or exam",
       title: "Turn any document or exam goal into a clean daily schedule.",
       subtitle:
-        "Upload a PDF/Word file, paste a table of contents, or add upcoming exams — automatically schedule daily tasks around your free time, track notes, and practice quizzes.",
+        "Upload PDF/Word, paste a table of contents, or add exams — auto-schedule daily tasks around your free time, save notes, and practice\u00A0quizzes.",
       ctaStart: "Get started free",
       ctaPlans: "Open my plans",
       ctaTemplates: "Browse templates",

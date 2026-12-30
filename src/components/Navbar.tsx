@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, LayoutDashboard, Library, LogOut, ShieldCheck, UserCircle2 } from "lucide-react";
+import { LayoutDashboard, Library, LogOut, ShieldCheck, UserCircle2 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle, useLang } from "@/components/LanguageProvider";
 import type { Profile } from "@/types/domain";
@@ -90,16 +90,13 @@ export function Navbar({ user, isLocalPreview, adminUsername }: NavbarProps) {
     >
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4">
         <Link href="/" className="inline-flex items-center gap-2 shrink-0 font-bold text-[15px] tracking-tight text-[var(--text)] order-1">
-          <span
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border"
-            style={{
-              background: "var(--accent-soft)",
-              color: "var(--accent)",
-              borderColor: "color-mix(in srgb, var(--accent) 25%, transparent)",
-            }}
-          >
-            <BookOpen className="h-4 w-4" strokeWidth={1.8} />
-          </span>
+          <img
+            src="/logo.svg"
+            alt=""
+            width={28}
+            height={28}
+            className="h-7 w-7 rounded-lg shrink-0 shadow-xs"
+          />
           <span className="hidden sm:inline">Study Hub Studio</span>
           <span className="sm:hidden">StudyHub</span>
         </Link>

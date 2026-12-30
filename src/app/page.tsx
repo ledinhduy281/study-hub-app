@@ -34,10 +34,10 @@ export default async function HomePage() {
           <span>{h.eyebrow}</span>
         </span>
 
-        <h1 className="mt-4 text-3xl sm:text-5xl font-bold tracking-tight leading-[1.12] max-w-3xl text-[var(--text)]">
+        <h1 className="mt-4 text-3xl sm:text-5xl font-bold tracking-tight leading-[1.12] max-w-3xl text-balance text-[var(--text)]">
           {h.title}
         </h1>
-        <p className="mt-4 text-base sm:text-lg text-[var(--muted)] max-w-2xl leading-relaxed">
+        <p className="mt-4 text-base sm:text-lg text-[var(--muted)] max-w-[740px] leading-relaxed text-pretty">
           {h.subtitle}
         </p>
 
@@ -74,7 +74,7 @@ export default async function HomePage() {
                 <Icon className="h-5 w-5" strokeWidth={1.7} />
               </span>
               <h2 className="text-[15.5px] font-bold tracking-tight text-[var(--text)]">{f.title}</h2>
-              <p className="text-[13.5px] text-[var(--muted)] leading-relaxed">{f.desc}</p>
+              <p className="text-[13.5px] text-[var(--muted)] leading-relaxed text-pretty">{f.desc}</p>
             </div>
           );
         })}
@@ -84,7 +84,7 @@ export default async function HomePage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight">{h.featuredTitle}</h2>
-            <p className="text-sm text-[var(--muted)] mt-1">{h.featuredSub}</p>
+            <p className="text-sm text-[var(--muted)] mt-1 text-pretty">{h.featuredSub}</p>
           </div>
           <Link href="/templates" className="text-sm font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-1">
             <span>{h.viewAll}</span>
@@ -108,7 +108,7 @@ export default async function HomePage() {
                   {tpl.title}
                 </Link>
               </h3>
-              <p className="text-[13.5px] text-[var(--muted)] leading-relaxed flex-1">{tpl.description}</p>
+              <p className="text-[13.5px] text-[var(--muted)] leading-relaxed text-pretty flex-1">{tpl.description}</p>
               <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--muted)]">
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent)]" />
