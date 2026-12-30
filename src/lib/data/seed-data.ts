@@ -327,7 +327,7 @@ export function buildSeedDb(): LocalDbSchema {
       status: "published",
       isFeatured: true,
       isOfficial: true,
-      cloneCount: 18,
+      cloneCount: 0,
       payload: {
         weekdayHours: 3,
         weekendHours: 5,
@@ -406,7 +406,7 @@ export function buildSeedDb(): LocalDbSchema {
       status: "published",
       isFeatured: true,
       isOfficial: true,
-      cloneCount: 34,
+      cloneCount: 0,
       payload: {
         weekdayHours: 1.5,
         weekendHours: 3,
@@ -457,7 +457,7 @@ export function buildSeedDb(): LocalDbSchema {
       status: "published",
       isFeatured: false,
       isOfficial: true,
-      cloneCount: 27,
+      cloneCount: 0,
       payload: {
         weekdayHours: 1.5,
         weekendHours: 3,

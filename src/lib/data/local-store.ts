@@ -718,6 +718,14 @@ export async function listTemplates(opts?: {
     .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || b.cloneCount - a.cloneCount);
 }
 
+export async function getTemplateBySlugOrId(slugOrId: string): Promise<StudyTemplate | null> {
+  const db = readDb();
+  const tpl = db.templates.find(
+    (t) => (t.slug === slugOrId || t.id === slugOrId) && t.status === "published"
+  );
+  return tpl || null;
+}
+
 export async function cloneTemplateToUser(templateId: string, user: Profile): Promise<StudyHubDetail | null> {
   const db = readDb();
   const tpl = db.templates.find((t) => t.id === templateId || t.slug === templateId);

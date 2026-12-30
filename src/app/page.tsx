@@ -102,14 +102,18 @@ export default async function HomePage() {
                   {tpl.cloneCount} {h.usesSuffix}
                 </span>
               </div>
-              <h3 className="text-[15.5px] font-bold tracking-tight leading-snug">{tpl.title}</h3>
+              <h3 className="text-[15.5px] font-bold tracking-tight leading-snug">
+                <Link href={`/templates/${tpl.slug}`} className="hover:text-[var(--accent)] transition-colors">
+                  {tpl.title}
+                </Link>
+              </h3>
               <p className="text-[13.5px] text-[var(--muted)] leading-relaxed flex-1">{tpl.description}</p>
               <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--muted)]">
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent)]" />
                   {tpl.examCount} {h.examsLabel} · {tpl.totalHours}h
                 </span>
-                <Link href="/templates" className="font-semibold text-[var(--accent)] hover:underline">
+                <Link href={`/templates/${tpl.slug}`} className="font-semibold text-[var(--accent)] hover:underline">
                   {h.useTemplate}
                 </Link>
               </div>

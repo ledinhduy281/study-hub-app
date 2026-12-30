@@ -943,6 +943,18 @@ export async function listTemplates(opts?: {
     .filter((t) => (!q ? true : `${t.title} ${t.description} ${t.category} ${t.difficulty}`.toLowerCase().includes(q)));
 }
 
+export async function getTemplateBySlugOrId(slugOrId: string): Promise<StudyTemplate | null> {
+  const supabase = await createSupabaseServerClient();
+  const col = UUID_RE.test(slugOrId) ? "id" : "slug";
+  const { data } = await supabase
+    .from("templates")
+    .select("*")
+    .eq(col, slugOrId)
+    .eq("status", "published")
+    .maybeSingle();
+  return data ? mapTemplate(data as Record<string, unknown>) : null;
+}
+
 export async function cloneTemplateToUser(templateId: string, user: Profile): Promise<StudyHubDetail | null> {
   const supabase = await createSupabaseServerClient();
   const col = UUID_RE.test(templateId) ? "id" : "slug";

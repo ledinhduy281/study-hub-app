@@ -38,6 +38,8 @@ export const updateQuizProgress: typeof localStore.updateQuizProgress = (...args
   store().updateQuizProgress(...args);
 export const listTemplates: typeof localStore.listTemplates = (...args) =>
   store().listTemplates(...args);
+export const getTemplateBySlugOrId: typeof localStore.getTemplateBySlugOrId = (...args) =>
+  store().getTemplateBySlugOrId(...args);
 export const cloneTemplateToUser: typeof localStore.cloneTemplateToUser = (...args) =>
   store().cloneTemplateToUser(...args);
 export const clonePublicHubToUser: typeof localStore.clonePublicHubToUser = (...args) =>

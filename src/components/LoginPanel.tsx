@@ -98,26 +98,6 @@ export function LoginPanel({ currentUser, isLocalPreview }: LoginPanelProps) {
     }
   }
 
-  async function handleGoogleLogin() {
-    if (isLocalPreview) {
-      setError(l.googleWarn);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const supabase = createSupabaseBrowserClient();
-      const { error: oauthErr } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: `${window.location.origin}/auth/callback?next=/dashboard` },
-      });
-      if (oauthErr) throw oauthErr;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : l.authFailed);
-      setLoading(false);
-    }
-  }
-
   return (
     <div className="max-w-lg mx-auto flex flex-col gap-5 py-4">
       <div className="surface-card p-6 flex flex-col gap-4">
@@ -233,10 +213,6 @@ export function LoginPanel({ currentUser, isLocalPreview }: LoginPanelProps) {
 
           <button type="submit" disabled={loading} className="btn-primary rounded-xl py-2.5 text-sm font-semibold cursor-pointer">
             {mode === "signin" ? l.submitSignIn : l.submitSignUp}
-          </button>
-
-          <button type="button" disabled={loading} onClick={handleGoogleLogin} className="btn-secondary rounded-xl py-2.5 text-sm font-semibold cursor-pointer">
-            {l.google}
           </button>
         </form>
       </div>

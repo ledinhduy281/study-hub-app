@@ -52,7 +52,7 @@ Learners preparing for multiple certifications or exams often rely on ad-hoc spr
 | `AC-07` | Quiz engine grades single-choice and multi-choice questions accurately, computes domain breakdown, and enforces 70% pass threshold. | Vitest unit tests (`tests/quiz-engine.test.ts`). |
 | `AC-08` | Embedded DP-700 quiz bank (`55` questions, Case Study 1, code blocks, Vietnamese explanations) runs in Practice, Timed Exam, and Review modes inside `/hubs/[slug]`. | E2E browser test. |
 | `AC-09` | Users can import a valid JSON question bank via the Quiz Import modal; invalid JSON returns structured validation errors. | Vitest unit test + API schema. |
-| `AC-10` | `/templates` displays only `published` templates, supports category/search filtering, and cloning creates an independent hub for the current user while incrementing `clone_count`. | E2E browser test. |
+| `AC-10` | `/templates` and `/templates/[slug]` are publicly browsable without login (showing real `clone_count` starting at `0`, zero fake counters), display only `published` templates, support category/search filtering, and using a template creates an independent hub for the signed-in user while incrementing `clone_count`. | E2E browser test. |
 | `AC-11` | `/u/[username]` displays only `public` hubs owned by `username`, never exposing `private` hubs. | E2E browser check. |
 | `AC-12` | Admin Overview displays accurate KPIs (users, hubs, published templates, pending reviews, total clones, quiz banks) and recent audit activity. | E2E browser check. |
 | `AC-13` | Admin can change user role (`user` ↔ `admin`) and status (`active` ↔ `suspended`), with every change recorded in `audit_logs`. | E2E browser test. |

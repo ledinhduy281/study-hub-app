@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Copy, Search, Star } from "lucide-react";
 import { useLang } from "@/components/LanguageProvider";
@@ -129,7 +130,11 @@ export function TemplatesClient({
                 </span>
               </div>
 
-              <h2 className="text-base font-bold tracking-tight leading-snug">{tpl.title}</h2>
+              <h2 className="text-base font-bold tracking-tight leading-snug">
+                <Link href={`/templates/${tpl.slug}`} className="hover:text-[var(--accent)] transition-colors">
+                  {tpl.title}
+                </Link>
+              </h2>
               <p className="text-[13px] text-[var(--muted)] leading-relaxed flex-1">{tpl.description}</p>
 
               <div className="flex items-center justify-between text-xs text-[var(--muted)] pt-2 border-t border-[var(--border)]">
@@ -138,15 +143,23 @@ export function TemplatesClient({
                 </span>
               </div>
 
-              <button
-                type="button"
-                disabled={cloningId === tpl.id}
-                onClick={() => handleUseTemplate(tpl.id)}
-                className="btn-primary inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs sm:text-sm font-semibold cursor-pointer"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                <span>{cloningId === tpl.id ? tp.creating : tp.useBtn}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/templates/${tpl.slug}`}
+                  className="btn-secondary flex-1 inline-flex items-center justify-center rounded-xl py-2 text-xs sm:text-sm font-semibold"
+                >
+                  {tp.previewBtn}
+                </Link>
+                <button
+                  type="button"
+                  disabled={cloningId === tpl.id}
+                  onClick={() => handleUseTemplate(tpl.id)}
+                  className="btn-primary flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs sm:text-sm font-semibold cursor-pointer"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>{cloningId === tpl.id ? tp.creating : tp.useBtn}</span>
+                </button>
+              </div>
             </article>
           ))}
         </div>

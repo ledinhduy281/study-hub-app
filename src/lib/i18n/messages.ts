@@ -18,7 +18,7 @@ export const MESSAGES = {
       darkMode: "Chế độ tối",
     },
     footer: {
-      tagline: "Study Hub Studio · Tự lập kế hoạch ôn thi & luyện đề",
+      tagline: "Phát triển bởi Lê Đình Duy · Sản phẩm thử nghiệm được xây dựng với sự hỗ trợ của AI",
       localBadge: "Chế độ xem thử cục bộ",
     },
     home: {
@@ -76,7 +76,6 @@ export const MESSAGES = {
       password: "Mật khẩu",
       submitSignIn: "Đăng nhập bằng Email",
       submitSignUp: "Đăng ký tài khoản mới",
-      google: "Tiếp tục với Google",
       verifyEmail:
         "Đã gửi email xác nhận tài khoản. Vui lòng kiểm tra hộp thư để hoàn tất đăng ký.",
       localTitle: "Chuyển nhanh tài khoản mẫu",
@@ -84,7 +83,6 @@ export const MESSAGES = {
       localUser: "Người học · Linh",
       localNote: "Chọn Người học để kiểm tra quyền truy cập bị chặn ở trang Quản trị.",
       localWarn: "Đang ở chế độ xem thử cục bộ. Hãy chọn tài khoản mẫu bên dưới.",
-      googleWarn: "Cần cấu hình Google OAuth trong Supabase để dùng nút này.",
       authFailed: "Đăng nhập thất bại.",
     },
     dashboard: {
@@ -149,7 +147,24 @@ export const MESSAGES = {
       examsSuffix: "kỳ thi",
       creating: "Đang tạo lịch...",
       useBtn: "Dùng mẫu này",
+      previewBtn: "Xem chi tiết",
       error: "Không thể tạo lộ trình từ mẫu này.",
+    },
+    tplDetail: {
+      back: "Tất cả mẫu lộ trình",
+      weekday: "giờ ngày thường",
+      weekend: "giờ cuối tuần",
+      totalHours: "Tổng thời lượng",
+      examsTitle: "Danh sách kỳ thi & giáo án",
+      includesQuiz: "Đi kèm bộ đề trắc nghiệm DP-700 (55 câu hỏi, giải thích chi tiết & chế độ thi thử tính giờ).",
+      sampleScheduleTitle: "Xem trước lịch học mẫu (tính từ hôm nay)",
+      sampleScheduleSub: "Bạn có thể chỉnh lại ngày bắt đầu, ngày thi, ngày nghỉ và số giờ học sau khi lưu về tài khoản.",
+      examDay: "Ngày thi",
+      lessonsCount: "bài học",
+      signInToUse: "Đăng nhập để dùng mẫu này",
+      targetHours: "mục tiêu",
+      online: "Online",
+      center: "Tại trung tâm",
     },
     profile: {
       publicPlans: "Lộ trình đang chia sẻ",
@@ -337,7 +352,7 @@ export const MESSAGES = {
       darkMode: "Dark mode",
     },
     footer: {
-      tagline: "Study Hub Studio · Self-serve exam planning & practice",
+      tagline: "Built by Lê Đình Duy · An experimental project developed with AI assistance",
       localBadge: "Local preview mode",
     },
     home: {
@@ -394,7 +409,6 @@ export const MESSAGES = {
       password: "Password",
       submitSignIn: "Sign in with Email",
       submitSignUp: "Create account",
-      google: "Continue with Google",
       verifyEmail:
         "Verification email sent. Please check your inbox to finish signing up.",
       localTitle: "Quick demo account switcher",
@@ -402,7 +416,6 @@ export const MESSAGES = {
       localUser: "Learner · Linh",
       localNote: "Select Learner to verify Admin access is blocked (403).",
       localWarn: "Local preview mode is active. Use the demo buttons below.",
-      googleWarn: "Configure Google OAuth in Supabase to enable this button.",
       authFailed: "Sign in failed.",
     },
     dashboard: {
@@ -467,7 +480,24 @@ export const MESSAGES = {
       examsSuffix: "exams",
       creating: "Creating plan...",
       useBtn: "Use this template",
+      previewBtn: "Preview",
       error: "Could not create a plan from this template.",
+    },
+    tplDetail: {
+      back: "All templates",
+      weekday: "weekday hrs",
+      weekend: "weekend hrs",
+      totalHours: "Total hours",
+      examsTitle: "Exams & syllabus",
+      includesQuiz: "Includes the 55-question DP-700 practice quiz bank (explanations & timed mock exam mode).",
+      sampleScheduleTitle: "Sample schedule preview (starting today)",
+      sampleScheduleSub: "You can customize start date, exam dates, rest days, and daily hours after saving to your plans.",
+      examDay: "Exam day",
+      lessonsCount: "lessons",
+      signInToUse: "Sign in to use template",
+      targetHours: "target",
+      online: "Online",
+      center: "Test center",
     },
     profile: {
       publicPlans: "Shared study plans",
