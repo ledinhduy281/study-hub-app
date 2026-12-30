@@ -13,6 +13,7 @@ import { listTemplates } from "@/lib/data/repository";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getServerLang } from "@/lib/i18n/server";
 import { MESSAGES } from "@/lib/i18n/messages";
+import { getCategoryLabel } from "@/lib/categories";
 
 const FEATURE_ICONS = [CalendarClock, ClipboardCheck, CloudCog, Globe, ShieldCheck, Sparkles];
 
@@ -95,8 +96,8 @@ export default async function HomePage() {
           {featured.map((tpl) => (
             <article key={tpl.id} className="surface-card p-5 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold uppercase tracking-wide bg-[var(--surface-2)] text-[var(--muted)]">
-                  {tpl.category}
+                <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold bg-[var(--surface-2)] text-[var(--muted)]">
+                  {getCategoryLabel(tpl.category, lang)}
                 </span>
                 <span className="text-xs font-semibold text-[var(--muted)] tabular">
                   {tpl.cloneCount} {h.usesSuffix}

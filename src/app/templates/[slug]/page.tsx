@@ -5,6 +5,7 @@ import { getTemplateBySlugOrId } from "@/lib/data/repository";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getServerLang } from "@/lib/i18n/server";
 import { MESSAGES } from "@/lib/i18n/messages";
+import { getCategoryLabel } from "@/lib/categories";
 import { addDaysISO, generateSchedule } from "@/lib/scheduler";
 import { UseTemplateButton } from "@/components/UseTemplateButton";
 import type { Exam } from "@/types/domain";
@@ -25,6 +26,9 @@ export default async function TemplateDetailPage({
 
   const td = MESSAGES[lang].tplDetail;
   const tp = MESSAGES[lang].templates;
+  const isSelfStudy =
+    (tpl.payload.exams || []).length > 0 &&
+    (tpl.payload.exams || []).every((e) => e.code === "GOAL");
 
   const now = new Date();
   const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -72,8 +76,8 @@ export default async function TemplateDetailPage({
       <section className="surface-card p-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase bg-[var(--surface-2)] text-[var(--muted)]">
-              {tpl.category}
+            <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-[var(--surface-2)] text-[var(--muted)]">
+              {getCategoryLabel(tpl.category, lang)}
             </span>
             <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold border border-[var(--border)] text-[var(--muted)]">
               {tpl.difficulty}
@@ -110,7 +114,7 @@ export default async function TemplateDetailPage({
             <div className="text-base font-bold tabular mt-0.5">{tpl.totalHours}h</div>
           </div>
           <div>
-            <div className="text-[var(--muted)]">{tp.examsSuffix}</div>
+            <div className="text-[var(--muted)]">{isSelfStudy ? tp.goalsSuffix : tp.examsSuffix}</div>
             <div className="text-base font-bold tabular mt-0.5">{tpl.examCount}</div>
           </div>
           <div>
@@ -139,7 +143,7 @@ export default async function TemplateDetailPage({
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold tracking-tight">{td.examsTitle}</h2>
+        <h2 className="text-lg font-bold tracking-tight">{isSelfStudy ? td.goalsTitle : td.examsTitle}</h2>
         <div className="grid grid-cols-1 gap-3">
           {(tpl.payload.exams || []).map((ex, idx) => (
             <article key={`${ex.code}-${idx}`} className="surface-card p-5 flex flex-col gap-3">
@@ -152,7 +156,8 @@ export default async function TemplateDetailPage({
                   </span>
                 </div>
                 <span className="text-xs font-semibold text-[var(--muted)] tabular">
-                  {ex.estHours}h {td.targetHours} · {ex.mode === "center" ? td.center : td.online}
+                  {ex.estHours}h {td.targetHours} ·{" "}
+                  {ex.mode === "center" ? td.center : isSelfStudy ? td.selfStudy : td.online}
                 </span>
               </div>
 
@@ -214,7 +219,7 @@ export default async function TemplateDetailPage({
               const ex = day.examId ? examMap.get(day.examId) : null;
               return (
                 <div key={day.id} className="surface-card p-3.5 border-l-4 text-xs sm:text-sm font-bold" style={{ borderLeftColor: ex?.color || "#0F766E" }}>
-                  <span className="tabular mr-2">{day.date}</span> · {td.examDay}: {ex?.name}
+                  <span className="tabular mr-2">{day.date}</span> · {isSelfStudy ? td.goalDay : td.examDay}: {ex?.name}
                 </div>
               );
             }

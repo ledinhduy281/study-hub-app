@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Copy, Search, Star } from "lucide-react";
 import { useLang } from "@/components/LanguageProvider";
+import { CATEGORIES, getCategoryLabel } from "@/lib/categories";
 import type { StudyTemplate } from "@/types/domain";
 
 export function TemplatesClient({
@@ -15,16 +16,12 @@ export function TemplatesClient({
   isLoggedIn: boolean;
 }) {
   const router = useRouter();
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const tp = t.templates;
-  const db = t.dashboard;
 
   const categories = [
     { id: "all", label: tp.all },
-    { id: "data-ai", label: db.catDataAi },
-    { id: "cloud", label: db.catCloud },
-    { id: "language", label: db.catLanguage },
-    { id: "software", label: db.catSoftware },
+    ...CATEGORIES.map((c) => ({ id: c.id, label: lang === "en" ? c.en : c.vi })),
   ];
 
   const [category, setCategory] = useState("all");
@@ -109,23 +106,27 @@ export function TemplatesClient({
         <div className="surface-card p-10 text-center text-sm text-[var(--muted)]">{tp.empty}</div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((tpl) => (
+          {filtered.map((tpl) => {
+            const isSelfStudy =
+              (tpl.payload.exams || []).length > 0 &&
+              (tpl.payload.exams || []).every((e) => e.code === "GOAL");
+            return (
             <article key={tpl.id} className="surface-card p-5 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase bg-[var(--surface-2)] text-[var(--muted)]">
-                    {tpl.category}
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-[var(--surface-2)] text-[var(--muted)] truncate">
+                    {getCategoryLabel(tpl.category, lang)}
                   </span>
                   {tpl.isFeatured && (
                     <span
-                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold shrink-0"
                       style={{ background: "var(--today-soft)", color: "var(--today-text)" }}
                     >
                       <Star className="h-3 w-3 fill-current" /> {tp.featured}
                     </span>
                   )}
                 </div>
-                <span className="text-xs font-semibold text-[var(--muted)] tabular">
+                <span className="text-xs font-semibold text-[var(--muted)] tabular shrink-0">
                   {tpl.cloneCount} {tp.usesSuffix}
                 </span>
               </div>
@@ -139,7 +140,7 @@ export function TemplatesClient({
 
               <div className="flex items-center justify-between text-xs text-[var(--muted)] pt-2 border-t border-[var(--border)]">
                 <span className="tabular">
-                  {tpl.examCount} {tp.examsSuffix} · {tpl.totalHours}h · {tpl.difficulty}
+                  {tpl.examCount} {isSelfStudy ? tp.goalsSuffix : tp.examsSuffix} · {tpl.totalHours}h · {tpl.difficulty}
                 </span>
               </div>
 
@@ -161,7 +162,8 @@ export function TemplatesClient({
                 </button>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

@@ -34,10 +34,22 @@ const CreateHubSchema = z.object({
         locationName: z.string().max(180).optional(),
         mapUrl: z.string().url().optional().or(z.literal("")),
         mode: z.enum(["online", "center"]).optional(),
-        estHours: z.number().min(1).max(400),
+        estHours: z.number().min(0.5).max(400),
+        domains: z
+          .array(
+            z.object({
+              title: z.string().min(1).max(160),
+              resourceUrl: z.string().url().optional(),
+              resourceLabel: z.string().max(120).optional(),
+              labDescription: z.string().max(500).optional(),
+              lessons: z.array(z.string().min(1).max(200)).max(20),
+            })
+          )
+          .max(40)
+          .optional(),
       })
     )
-    .min(1, "Cần ít nhất 1 kỳ thi để tạo lộ trình."),
+    .min(1, "Cần ít nhất 1 mục tiêu để tạo lộ trình."),
 });
 
 export async function GET(request: Request) {

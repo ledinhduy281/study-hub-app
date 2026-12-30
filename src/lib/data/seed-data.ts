@@ -313,6 +313,74 @@ export function buildSeedDb(): LocalDbSchema {
 
   const templates: StudyTemplate[] = [
     {
+      id: "tpl-noi-khoa-30",
+      slug: "noi-khoa-guideline-30-ngay",
+      authorId: "user-duy",
+      authorName: "Lê Đình Duy",
+      title: "Cập nhật Nội khoa & Guideline lâm sàng · 30 ngày",
+      description:
+        "Lộ trình tự học 30 ngày dành cho bác sĩ và sinh viên y khoa (không cần kỳ thi): chia đều 4 chuyên đề Tim mạch, Nội tiết, Hô hấp & Kháng sinh kinh nghiệm theo lịch trực linh hoạt.",
+      category: "medicine",
+      difficulty: "Intermediate",
+      totalHours: 45,
+      examCount: 1,
+      status: "published",
+      isFeatured: true,
+      isOfficial: true,
+      cloneCount: 0,
+      payload: {
+        weekdayHours: 1.5,
+        weekendHours: 2.5,
+        exams: [
+          {
+            code: "GOAL",
+            name: "Cập nhật Nội khoa & Guideline lâm sàng",
+            tag: "NOI-KHOA",
+            color: "#0F766E",
+            offsetDays: 30,
+            mode: "online",
+            estHours: 45,
+            domains: [
+              {
+                title: "Tim mạch: Tăng huyết áp & Suy tim",
+                lessons: [
+                  "Phân tầng nguy cơ tim mạch theo ESC/AHA",
+                  "Lựa chọn thuốc hạ áp đầu tay & phối hợp liều",
+                  "Cập nhật 4 trụ cột điều trị suy tim phân suất tống máu giảm",
+                ],
+              },
+              {
+                title: "Nội tiết: Đái tháo đường típ 2 & Biến chứng",
+                lessons: [
+                  "Mục tiêu HbA1c cá thể hóa theo ADA mới nhất",
+                  "Chỉ định SGLT2i & GLP-1 RA bảo vệ tim – thận",
+                  "Xử trí hạ đường huyết và kiểm soát đường huyết nội viện",
+                ],
+              },
+              {
+                title: "Hô hấp: Viêm phổi cộng đồng & COPD",
+                lessons: [
+                  "Đánh giá mức độ nặng CURB-65 và chỉ định nhập viện",
+                  "Phân nhóm ABE và điều trị duy trì COPD",
+                  "Xử trí đợt cấp COPD và theo dõi oxy máu",
+                ],
+              },
+              {
+                title: "Truyền nhiễm: Kháng sinh kinh nghiệm & Nhiễm khuẩn huyết",
+                lessons: [
+                  "Nhận diện sớm sepsis (NEWS2/SOFA) và gói 1 giờ",
+                  "Nguyên tắc xuống thang kháng sinh theo kháng sinh đồ",
+                  "Quản lý kháng sinh dự phòng và tránh lạm dụng",
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      createdAt: "2026-12-30T10:00:00.000Z",
+      updatedAt: now,
+    },
+    {
       id: "tpl-data-ai-2027",
       slug: "data-ai-certifications-2027",
       authorId: "user-duy",

@@ -185,9 +185,12 @@ export function generateSchedule(input: AutoScheduleInput): SchedulerDayDraft[] 
 
       bucket.sessionNum += 1;
       let title: string;
+      const isSelfStudy = bucket.exam.code === "GOAL";
       const isFinalReview = bucket.remaining - finalHours <= 0.25 && bucket.exam.estHours >= 4;
       if (isFinalReview) {
-        title = `${bucket.exam.tag}: Tổng ôn & làm đề thi thử (Mock)`;
+        title = isSelfStudy
+          ? `${bucket.exam.tag}: Tổng ôn & hệ thống kiến thức`
+          : `${bucket.exam.tag}: Tổng ôn & làm đề thi thử (Mock)`;
       } else if (bucket.titles.length > 0) {
         const dTitle = bucket.titles[bucket.domainCursor % bucket.titles.length];
         bucket.domainCursor += 1;
@@ -204,8 +207,12 @@ export function generateSchedule(input: AutoScheduleInput): SchedulerDayDraft[] 
         hours: Math.round(finalHours * 100) / 100,
         resourceUrl: bucket.defaultUrl,
         tip: isFinalReview
-          ? "Luyện đề không tra tài liệu; ghi lại các câu sai để ôn lại."
-          : "Tóm tắt 3 ý chính sau mỗi phiên học và làm nhanh 5–10 câu kiểm tra.",
+          ? isSelfStudy
+            ? "Tổng hợp lại các ghi chú quan trọng và điểm cần nhớ."
+            : "Luyện đề không tra tài liệu; ghi lại các câu sai để ôn lại."
+          : isSelfStudy
+            ? "Ghi lại 3 ý chính sau mỗi phiên học để dễ ôn lại."
+            : "Tóm tắt 3 ý chính sau mỗi phiên học và làm nhanh 5–10 câu kiểm tra.",
         isDone: input.preserveDoneTitles ? input.preserveDoneTitles.has(taskKey) : false,
         position: pos,
       });
@@ -232,4 +239,31 @@ export function generateSchedule(input: AutoScheduleInput): SchedulerDayDraft[] 
   }
 
   return days;
+}
+
+/**
+ * Computes a realistic target finish date starting from `startDate`
+ * given total study hours and weekday/weekend capacity.
+ */
+export function estimateFinishDateISO(
+  startDate: string,
+  totalHours: number,
+  weekdayHours: number,
+  weekendHours: number
+): string {
+  const safeTotal = Math.max(0.5, Number(totalHours) || 1);
+  const wd = Math.max(0.5, Number(weekdayHours) || 1.5);
+  const we = Math.max(0.5, Number(weekendHours) || 2.5);
+
+  let cursor = startDate;
+  let accumulated = 0;
+  let safety = 0;
+
+  while (accumulated < safeTotal && safety < 365) {
+    accumulated += isWeekendISO(cursor) ? we : wd;
+    cursor = addDaysISO(cursor, 1);
+    safety++;
+  }
+
+  return cursor;
 }

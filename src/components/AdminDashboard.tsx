@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { useLang } from "@/components/LanguageProvider";
+import { CATEGORIES, getCategoryLabel } from "@/lib/categories";
 import type {
   AdminOverview,
   Profile,
@@ -40,7 +41,7 @@ export function AdminDashboard({
   initialUsers,
   initialTemplates,
 }: AdminDashboardProps) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const a = t.admin;
   const [tab, setTab] = useState<"overview" | "users" | "templates" | "audit">("overview");
   const [overview, setOverview] = useState(initialOverview);
@@ -254,7 +255,7 @@ export function AdminDashboard({
                 return (
                   <div key={c.category} className="flex flex-col gap-1">
                     <div className="flex justify-between text-xs font-semibold">
-                      <span className="uppercase">{c.category}</span>
+                      <span>{getCategoryLabel(c.category, lang)}</span>
                       <span className="tabular">{c.count}</span>
                     </div>
                     <div className="h-2 rounded-full bg-[var(--surface-2)] overflow-hidden">
@@ -397,7 +398,7 @@ export function AdminDashboard({
                     <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase" style={statusBadgeStyle(tpl.status)}>
                       {tpl.status}
                     </span>
-                    <span className="text-[11px] font-bold uppercase text-[var(--muted)]">{tpl.category}</span>
+                    <span className="text-[11px] font-bold text-[var(--muted)]">{getCategoryLabel(tpl.category, lang)}</span>
                     {tpl.isFeatured && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold" style={{ color: "var(--today-text)" }}>
                         <Star className="h-3 w-3 fill-current" /> Nổi bật
@@ -525,10 +526,11 @@ export function AdminDashboard({
             <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--muted)]">
               Danh mục
               <select value={tplCat} onChange={(e) => setTplCat(e.target.value)} className="input-field">
-                <option value="data-ai">Data &amp; AI</option>
-                <option value="cloud">Cloud</option>
-                <option value="language">Ngoại ngữ</option>
-                <option value="software">Software</option>
+                {CATEGORIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {lang === "en" ? c.en : c.vi}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--muted)]">
