@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { BarChart3, Code2, LogOut, Power, Settings2, ShieldCheck } from "lucide-react";
+import { BarChart3, Code2, Power, Settings2, ShieldCheck } from "lucide-react";
 import { AdminAnalyticsCharts, type AnalyticsPayload } from "@/components/AdminAnalyticsCharts";
 import { AdminSqlWorkbench } from "@/components/AdminSqlWorkbench";
 import { AdminGcpSwitch } from "@/components/AdminGcpSwitch";
@@ -22,7 +21,6 @@ export function AdminStudio({
   initialUsers,
   initialTemplates,
 }: AdminStudioProps) {
-  const router = useRouter();
   const [tab, setTab] = useState<"analytics" | "sql" | "gcp" | "ops">("analytics");
   const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(true);
@@ -69,11 +67,6 @@ export function AdminStudio({
     loadAnalytics();
   }, [loadAnalytics]);
 
-  async function handleLogout() {
-    await fetch("/api/admin/auth/logout", { method: "POST" });
-    router.refresh();
-  }
-
   const standaloneAdminProfile: Profile = {
     id: "standalone-admin",
     username,
@@ -103,15 +96,6 @@ export function AdminStudio({
             BigQuery Medallion Warehouse (`studyhub_raw → staging → marts`) · Dataform · Cloud Run
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          <span>Đăng xuất Admin</span>
-        </button>
       </div>
 
       {/* Studio Tabs */}

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import {
   callSupabaseAdminRpc,
   getAdminInternalSecret,
@@ -8,6 +9,10 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { AdminLoginForm } from "@/components/AdminLoginForm";
 import { AdminStudio } from "@/components/AdminStudio";
 import type { AdminOverview, Profile, StudyTemplate } from "@/types/domain";
+
+export const metadata: Metadata = {
+  title: "Study Hub Admin · GCP Analytics Studio",
+};
 
 export const dynamic = "force-dynamic";
 

@@ -4,6 +4,7 @@ import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getStandaloneAdminSession } from "@/lib/auth/admin-session";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getServerLang } from "@/lib/i18n/server";
 import { MESSAGES } from "@/lib/i18n/messages";
@@ -29,7 +30,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [user, lang] = await Promise.all([getCurrentUser(), getServerLang()]);
+  const [user, adminSession, lang] = await Promise.all([
+    getCurrentUser(),
+    getStandaloneAdminSession(),
+    getServerLang(),
+  ]);
   const isLocalPreview = !isSupabaseConfigured();
   const f = MESSAGES[lang].footer;
 
@@ -52,7 +57,11 @@ export default async function RootLayout({
       </head>
       <body className="min-h-screen flex flex-col">
         <LanguageProvider initialLang={lang}>
-          <Navbar user={user} isLocalPreview={isLocalPreview} />
+          <Navbar
+            user={user}
+            isLocalPreview={isLocalPreview}
+            adminUsername={adminSession?.username || null}
+          />
           <main className="flex-1 w-full max-w-[1140px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
             {children}
           </main>

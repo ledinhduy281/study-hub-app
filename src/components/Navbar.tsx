@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { BookOpen, LayoutDashboard, Library, UserCircle2 } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { BookOpen, LayoutDashboard, Library, LogOut, ShieldCheck, UserCircle2 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageToggle, useLang } from "@/components/LanguageProvider";
 import type { Profile } from "@/types/domain";
@@ -10,11 +10,73 @@ import type { Profile } from "@/types/domain";
 interface NavbarProps {
   user: Profile | null;
   isLocalPreview: boolean;
+  adminUsername?: string | null;
 }
 
-export function Navbar({ user, isLocalPreview }: NavbarProps) {
+export function Navbar({ user, isLocalPreview, adminUsername }: NavbarProps) {
   const pathname = usePathname();
-  const { t } = useLang();
+  const router = useRouter();
+  const { lang, t } = useLang();
+
+  if (pathname.startsWith("/admin")) {
+    async function handleAdminLogout() {
+      await fetch("/api/admin/auth/logout", { method: "POST" });
+      router.refresh();
+    }
+
+    return (
+      <header
+        className="sticky top-0 z-40 border-b border-[var(--border)] backdrop-blur-md"
+        style={{ background: "var(--topbar-bg)" }}
+      >
+        <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-2 shrink-0 font-bold text-[15px] tracking-tight text-[var(--text)]"
+          >
+            <span
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border"
+              style={{
+                background: "var(--accent-soft)",
+                color: "var(--accent)",
+                borderColor: "color-mix(in srgb, var(--accent) 25%, transparent)",
+              }}
+            >
+              <ShieldCheck className="h-4 w-4" strokeWidth={1.8} />
+            </span>
+            <span>Study Hub Admin</span>
+            <span
+              className="hidden sm:inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide"
+              style={{ background: "var(--surface-2)", color: "var(--muted)" }}
+            >
+              Private · GCP
+            </span>
+          </Link>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {adminUsername && (
+              <>
+                <span className="hidden sm:inline-flex items-center gap-1.5 h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--muted)]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.8} />
+                  <span>@{adminUsername}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAdminLogout}
+                  className="btn-secondary inline-flex items-center gap-1.5 h-9 rounded-xl px-2.5 sm:px-3 text-xs font-semibold text-[var(--text)] cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" strokeWidth={1.7} />
+                  <span className="hidden sm:inline">{lang === "en" ? "Sign out" : "Đăng xuất"}</span>
+                </button>
+              </>
+            )}
+            <LanguageToggle />
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+    );
+  }
 
   const navItems = [
     { href: "/dashboard", label: t.nav.myPlans, icon: LayoutDashboard },
