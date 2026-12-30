@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Activity, BarChart3, Code2, Power, Settings2, ShieldCheck } from "lucide-react";
+import { Activity, BarChart3, Code2, Network, Power, Settings2, ShieldCheck } from "lucide-react";
 import { AdminAnalyticsCharts, type AnalyticsPayload } from "@/components/AdminAnalyticsCharts";
 import { AdminSqlWorkbench } from "@/components/AdminSqlWorkbench";
 import { AdminGcpSwitch } from "@/components/AdminGcpSwitch";
 import { AdminSrePanel } from "@/components/AdminSrePanel";
+import { AdminDiagramsPanel } from "@/components/AdminDiagramsPanel";
 import { AdminDashboard } from "@/components/AdminDashboard";
 import type { AdminOverview, Profile, StudyTemplate } from "@/types/domain";
 
@@ -22,7 +23,7 @@ export function AdminStudio({
   initialUsers,
   initialTemplates,
 }: AdminStudioProps) {
-  const [tab, setTab] = useState<"analytics" | "sql" | "sre" | "gcp" | "ops">("analytics");
+  const [tab, setTab] = useState<"analytics" | "sql" | "sre" | "diagrams" | "gcp" | "ops">("analytics");
   const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(true);
   const [switchInfo, setSwitchInfo] = useState<{
@@ -107,7 +108,8 @@ export function AdminStudio({
         {[
           { id: "analytics", label: "Analytics BI", icon: BarChart3 },
           { id: "sql", label: "SQL Workbench", icon: Code2 },
-          { id: "sre", label: "SRE & Architecture", icon: Activity },
+          { id: "sre", label: "SRE", icon: Activity },
+          { id: "diagrams", label: "Diagrams", icon: Network },
           { id: "gcp", label: "GCP & Kill Switch", icon: Power },
           { id: "ops", label: "Operations", icon: Settings2 },
         ].map((item) => {
@@ -146,6 +148,8 @@ export function AdminStudio({
       {tab === "sql" && <AdminSqlWorkbench />}
 
       {tab === "sre" && <AdminSrePanel />}
+
+      {tab === "diagrams" && <AdminDiagramsPanel />}
 
       {tab === "gcp" && (
         <AdminGcpSwitch
