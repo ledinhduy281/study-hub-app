@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Hub Studio — Data Modeling (Kimball Star Schema &amp; Medallion Lineage)</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --bronze: #b45309;
+      --bronze-soft: #fffbeb;
+      --silver: #475569;
+      --silver-soft: #f1f5f9;
+      --dim: #0f766e;
+      --dim-soft: #f0fdfa;
+      --fact: #1d4ed8;
+      --fact-soft: #eff6ff;
+      --mart: #6d28d9;
+      --mart-soft: #f5f3ff;
+      --assert: #15803d;
+      --assert-soft: #f0fdf4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 14px 16px;
+      gap: 10px;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 1640px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Top Toolbar (HTML, never overlaps SVG) */
+    .toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0f766e, #1d4ed8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-text p {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-group {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid #e2e8f0;
+      gap: 2px;
+    }
+
+    .filter-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .filter-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.7);
+    }
+
+    .filter-btn.active {
+      background: #ffffff;
+      color: #0f766e;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+    }
+
+    .anim-btn {
+      border: 1px solid #0f766e;
+      background: #f0fdfa;
+      color: #0f766e;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .anim-btn:hover {
+      background: #ccfbf1;
+    }
+
+    .anim-btn.paused {
+      border-color: #94a3b8;
+      background: #ffffff;
+      color: #475569;
+    }
+
+    .anim-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #0f766e;
+      display: inline-block;
+    }
+
+    .anim-btn.paused .anim-dot {
+      background: #94a3b8;
+    }
+
+    /* SVG Canvas Frame */
+    .canvas-frame {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      width: 100%;
+    }
+
+    #dm-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+    }
+
+    /* Animation */
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+
+    .lineage-edge {
+      transition: opacity 0.22s ease, stroke-width 0.18s ease, stroke 0.18s ease;
+    }
+
+    .flow-edge.flowing-line {
+      stroke-dasharray: 8 6;
+      animation: dashFlow 0.95s linear infinite;
+    }
+
+    .flow-edge.flowing-line.slow {
+      animation-duration: 1.35s;
+    }
+
+    .flow-edge.paused {
+      animation-play-state: paused !important;
+      stroke-dasharray: none !important;
+    }
+
+    .pulse-dot {
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+    }
+
+    .entity-node {
+      cursor: pointer;
+      transition: opacity 0.22s ease, filter 0.2s ease;
+    }
+
+    .entity-node:hover rect.card-frame {
+      stroke-width: 2.2;
+    }
+
+    .entity-node.selected rect.card-frame {
+      stroke-width: 2.6;
+      filter: url(#selected-glow);
+    }
+
+    .dimmed {
+      opacity: 0.14 !important;
+    }
+
+    .edge-active {
+      opacity: 1 !important;
+      stroke-width: 2.4 !important;
+    }
+
+    .edge-label-pill {
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+    }
+
+    /* Bottom Inspector Bar */
+    .inspector {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .inspector-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .insp-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: #e2e8f0;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    .insp-name {
+      font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      font-size: 12.5px;
+      color: var(--text);
+    }
+
+    .insp-meta {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .insp-lineage {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+
+    .insp-lineage strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .insp-lineage code {
+      font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+
+    .insp-hint {
+      font-size: 11.5px;
+      color: #64748b;
+      font-style: italic;
+    }
+
+    .clear-btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .clear-btn:hover {
+      background: #f1f5f9;
+    }
+
+    .mono {
+      font-family: "SFMono-Regular", Menlo, Monaco, Consolas, ui-monospace, monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Control Bar -->
+    <header class="toolbar">
+      <div class="brand">
+        <div class="brand-icon">DM</div>
+        <div class="brand-text">
+          <h1>Study Hub Studio — Data Modeling</h1>
+          <p>Kimball Star Schema ERD &amp; Medallion Lineage · BigQuery (<code>erudite-skill-273102</code>) · GCP Dataform (29 SQLX models)</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="filter-group" role="tablist" aria-label="Diagram view filter">
+          <button type="button" class="filter-btn active" data-view="all">Full Model</button>
+          <button type="button" class="filter-btn" data-view="star">Star Schema ERD</button>
+          <button type="button" class="filter-btn" data-view="medallion">Medallion Lineage</button>
+          <button type="button" class="filter-btn" data-view="serving">BI, SRE &amp; Quality</button>
+        </div>
+        <button type="button" class="anim-btn" id="btn-toggle-anim">
+          <span class="anim-dot"></span>
+          <span id="anim-label">Pause Flow Animation</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Interactive SVG Canvas -->
+    <div class="canvas-frame">
+      <svg id="dm-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 1068" width="1640" height="1068">
+        <defs>
+          <!-- Dot grid background -->
+          <pattern id="dot-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1.5" cy="1.5" r="1" fill="#cbd5e1" opacity="0.65" />
+          </pattern>
+
+          <!-- Soft card shadow -->
+          <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="118%">
+            <feDropShadow dx="0" dy="1.5" stdDeviation="2.2" flood-color="#0f172a" flood-opacity="0.08" />
+          </filter>
+
+          <!-- Glow for selected entity -->
+          <filter id="selected-glow" x="-10%" y="-10%" width="120%" height="120%">
+            <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#0f766e" flood-opacity="0.38" />
+          </filter>
+
+          <!-- Directional Arrowhead for Medallion & Mart Lineage -->
+          <marker id="arrow-bronze" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M 0 1.2 L 9.2 5 L 0 8.8 z" fill="#b45309" />
+          </marker>
+          <marker id="arrow-silver" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M 0 1.2 L 9.2 5 L 0 8.8 z" fill="#475569" />
+          </marker>
+          <marker id="arrow-mart" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M 0 1.2 L 9.2 5 L 0 8.8 z" fill="#6d28d9" />
+          </marker>
+          <marker id="arrow-assert" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M 0 1.2 L 9.2 5 L 0 8.8 z" fill="#15803d" />
+          </marker>
+
+          <!-- Crow's Foot Markers (1:N ERD Notation) -->
+          <marker id="crow-one-teal" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+            <line x1="6" y1="1.5" x2="6" y2="10.5" stroke="#0f766e" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="10" y1="1.5" x2="10" y2="10.5" stroke="#0f766e" stroke-width="1.4" stroke-linecap="round" />
+          </marker>
+          <marker id="crow-many-blue" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="12" markerHeight="12" orient="auto">
+            <path d="M 2 2 L 12 7 L 2 12" fill="none" stroke="#1d4ed8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+            <line x1="2" y1="2.5" x2="2" y2="11.5" stroke="#1d4ed8" stroke-width="1.4" stroke-linecap="round" />
+          </marker>
+          <marker id="crow-many-teal" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="11" markerHeight="11" orient="auto">
+            <path d="M 2 2 L 12 7 L 2 12" fill="none" stroke="#0f766e" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+            <line x1="2" y1="2.5" x2="2" y2="11.5" stroke="#0f766e" stroke-width="1.4" stroke-linecap="round" />
+          </marker>
+          <marker id="crow-one-dim" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+            <line x1="6" y1="1.5" x2="6" y2="10.5" stroke="#0d9488" stroke-width="1.7" stroke-linecap="round" />
+          </marker>
+        </defs>
+
+        <!-- Background Click Reset Layer -->
+        <rect id="canvas-bg" x="0" y="0" width="1640" height="1068" fill="#f8fafc" />
+        <rect x="0" y="0" width="1640" height="1068" fill="url(#dot-grid)" pointer-events="none" />
+
+        <!-- ==================== COLUMN ZONES ==================== -->
+        <!-- Zone 1: Bronze -->
+        <g class="zone-bg" data-zone="bronze">
+          <rect x="12" y="14" width="236" height="1038" rx="12" fill="#fffbeb" fill-opacity="0.7" stroke="#fde68a" stroke-width="1.5" />
+          <text x="24" y="39" font-size="12" font-weight="800" fill="#92400e" letter-spacing="0.05em">BRONZE · studyhub_raw</text>
+          <text x="24" y="55" font-size="10.5" font-weight="500" fill="#b45309">12 Raw NDJSON Tables (Supabase)</text>
+        </g>
+
+        <!-- Zone 2: Silver -->
+        <g class="zone-bg" data-zone="silver">
+          <rect x="278" y="14" width="246" height="1038" rx="12" fill="#f1f5f9" fill-opacity="0.82" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="290" y="39" font-size="12" font-weight="800" fill="#334155" letter-spacing="0.05em">SILVER · studyhub_staging</text>
+          <text x="290" y="55" font-size="10.5" font-weight="500" fill="#64748b">12 Dataform SQLX Cleaned Views</text>
+        </g>
+
+        <!-- Zone 3: Gold Star Schema -->
+        <g class="zone-bg" data-zone="gold">
+          <rect x="562" y="14" width="700" height="1038" rx="12" fill="#ecfeff" fill-opacity="0.52" stroke="#99f6e4" stroke-width="1.5" />
+          <text x="580" y="39" font-size="12" font-weight="800" fill="#115e59" letter-spacing="0.05em">GOLD · studyhub_marts — KIMBALL STAR SCHEMA</text>
+          <text x="580" y="55" font-size="10.5" font-weight="500" fill="#0f766e">4 Conformed Dimensions × 4 Fact Tables · Crow's Foot 1:N Joins</text>
+          <!-- Sub-column subtle labels -->
+          <text x="738" y="69" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f766e" letter-spacing="0.08em">DIMENSIONS (1-SIDE)</text>
+          <text x="1104" y="69" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1d4ed8" letter-spacing="0.08em">FACTS (N-SIDE · PARTITIONED)</text>
+        </g>
+
+        <!-- Zone 4: Serving Marts & Assertions -->
+        <g class="zone-bg" data-zone="serving">
+          <rect x="1310" y="14" width="318" height="1038" rx="12" fill="#f5f3ff" fill-opacity="0.62" stroke="#ddd6fe" stroke-width="1.5" />
+          <text x="1322" y="39" font-size="12" font-weight="800" fill="#5b21b6" letter-spacing="0.05em">SERVING · BI &amp; QUALITY</text>
+          <text x="1322" y="55" font-size="10.5" font-weight="500" fill="#6d28d9">5 Analytics/SRE Marts + 2 Assertions</text>
+          <text x="1322" y="756" font-size="9.5" font-weight="800" fill="#15803d" letter-spacing="0.07em">DATAFORM ASSERTIONS (2)</text>
+        </g>
+
+        <!-- ==================== EDGES LAYER (BEHIND CARDS) ==================== -->
+        <g id="edges-layer">
+          <!-- Corridor A: Bronze -> Silver (3 direct horizontal animated edges) -->
+          <path id="e-bc-sc" class="lineage-edge flow-edge flowing-line" data-from="bronze_core" data-to="silver_core" data-kind="medallion"
+                d="M 240 175 L 286 175" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-bronze)" />
+          <path id="e-bq-sq" class="lineage-edge flow-edge flowing-line" data-from="bronze_quiz" data-to="silver_quiz" data-kind="medallion"
+                d="M 240 364 L 286 364" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-bronze)" />
+          <path id="e-bo-so" class="lineage-edge flow-edge flowing-line" data-from="bronze_ops" data-to="silver_ops" data-kind="medallion"
+                d="M 240 520 L 286 520" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-bronze)" />
+
+          <!-- Corridor B: Silver -> Gold Star Schema (routed through open rails & 24px card gaps) -->
+          <!-- silver_core -> dim_users -->
+          <path id="e-sc-du" class="lineage-edge flow-edge flowing-line slow" data-from="silver_core" data-to="dim_users" data-kind="medallion"
+                d="M 516 144 L 540 144 L 540 296 L 596 296" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-silver)" />
+          <!-- silver_core -> dim_hubs -->
+          <path id="e-sc-dh" class="lineage-edge flow-edge flowing-line slow" data-from="silver_core" data-to="dim_hubs" data-kind="medallion"
+                d="M 516 172 L 532 172 L 532 560 L 596 560" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-silver)" />
+          <!-- silver_core -> fact_study_tasks (top corridor y=256 gap between dim_date and dim_users) -->
+          <path id="e-sc-ft" class="lineage-edge flow-edge flowing-line slow" data-from="silver_core" data-to="fact_study_tasks" data-kind="medallion"
+                d="M 516 202 L 548 202 L 548 256 L 948 256 L 948 164 L 962 164" fill="none" stroke="#475569" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-silver)" />
+
+          <!-- silver_quiz -> dim_templates -->
+          <path id="e-sq-dt" class="lineage-edge flow-edge flowing-line slow" data-from="silver_quiz" data-to="dim_templates" data-kind="medallion"
+                d="M 516 376 L 528 376 L 528 840 L 596 840" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-silver)" />
+          <!-- silver_quiz -> dim_users (quiz agg enrichment) -->
+          <path id="e-sq-du" class="lineage-edge flow-edge flowing-line slow" data-from="silver_quiz" data-to="dim_users" data-kind="medallion"
+                d="M 516 340 L 544 340 L 596 340" fill="none" stroke="#64748b" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#arrow-silver)" />
+          <!-- silver_quiz -> fact_quiz_activity (through y=522 gap) -->
+          <path id="e-sq-fq" class="lineage-edge flow-edge flowing-line slow" data-from="silver_quiz" data-to="fact_quiz_activity" data-kind="medallion"
+                d="M 516 398 L 552 398 L 552 522 L 948 522 L 948 638 L 962 638" fill="none" stroke="#475569" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-silver)" />
+
+          <!-- silver_ops -> dim_users (event agg enrichment) -->
+          <path id="e-so-du" class="lineage-edge flow-edge flowing-line slow" data-from="silver_ops" data-to="dim_users" data-kind="medallion"
+                d="M 516 474 L 556 474 L 556 432 L 596 432" fill="none" stroke="#64748b" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#arrow-silver)" />
+          <!-- silver_ops -> fact_user_events (through y=516 corridor) -->
+          <path id="e-so-fe" class="lineage-edge flow-edge flowing-line slow" data-from="silver_ops" data-to="fact_user_events" data-kind="medallion"
+                d="M 516 516 L 942 516 L 942 420 L 962 420" fill="none" stroke="#475569" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-silver)" />
+          <!-- silver_ops -> fact_sre_requests (through y=796 gap between dim_hubs and dim_templates) -->
+          <path id="e-so-fs" class="lineage-edge flow-edge flowing-line slow" data-from="silver_ops" data-to="fact_sre_requests" data-kind="medallion"
+                d="M 516 544 L 546 544 L 546 796 L 942 796 L 942 872 L 962 872" fill="none" stroke="#475569" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-silver)" />
+
+          <!-- Star Schema Dim -> Dim Snowflaked FKs (left gutter x=578, x=585 inside Gold zone) -->
+          <!-- dim_users (1) -> dim_hubs (N) via owner_id -->
+          <path id="e-du-dh" class="lineage-edge" data-from="dim_users" data-to="dim_hubs" data-kind="star"
+                d="M 598 468 L 578 468 L 578 596 L 598 596" fill="none" stroke="#0d9488" stroke-width="1.6" stroke-linejoin="round"
+                marker-start="url(#crow-one-dim)" marker-end="url(#crow-many-teal)" />
+          <!-- dim_templates (1) -> dim_hubs (N) via cloned_from_template_id -->
+          <path id="e-dt-dh" class="lineage-edge" data-from="dim_templates" data-to="dim_hubs" data-kind="star"
+                d="M 598 866 L 585 866 L 585 628 L 598 628" fill="none" stroke="#0d9488" stroke-width="1.6" stroke-linejoin="round"
+                marker-start="url(#crow-one-dim)" marker-end="url(#crow-many-teal)" />
+
+          <!-- ==================== STAR SCHEMA CROW'S FOOT 1:N JOINS (4 DEDICATED BUS LANES x=892, 906, 920, 934) ==================== -->
+          <!-- Lane 1 (x=892): dim_date (1) -> all 4 facts (N) -->
+          <path id="e-dd-ft" class="lineage-edge flow-edge flowing-line" data-from="dim_date" data-to="fact_study_tasks" data-kind="star"
+                d="M 878 130 L 964 130" fill="none" stroke="#0f766e" stroke-width="1.8"
+                marker-start="url(#crow-one-teal)" marker-end="url(#crow-many-blue)" />
+          <path id="e-dd-fe" class="lineage-edge flow-edge flowing-line" data-from="dim_date" data-to="fact_user_events" data-kind="star"
+                d="M 878 148 L 892 148 L 892 458 L 964 458" fill="none" stroke="#0f766e" stroke-width="1.5" stroke-linejoin="round"
+                marker-start="url(#crow-one-teal)" marker-end="url(#crow-many-blue)" />
+          <path id="e-dd-fq" class="lineage-edge flow-edge flowing-line" data-from="dim_date" data-to="fact_quiz_activity" data-kind="star"
+                d="M 878 148 L 892 148 L 892 678 L 964 678" fill="none" stroke="#0f766e" stroke-width="1.5" stroke-linejoin="round"
+                marker-end="url(#crow-many-blue)" />
+          <path id="e-dd-fs" class="lineage-edge flow-edge flowing-line" data-from="dim_date" data-to="fact_sre_requests" data-kind="star"
+                d="M 878 148 L 892 148 L 892 908 L 964 908" fill="none" stroke="#0f766e" stroke-width="1.5" stroke-linejoin="round"
+                marker-end="url(#crow-many-blue)" />
+
+          <!-- Lane 2 (x=906): dim_users (1) -> tasks, events, quiz -->
+          <path id="e-du-ft" class="lineage-edge flow-edge flowing-line" data-from="dim_users" data-to="fact_study_tasks" data-kind="star"
+                d="M 878 320 L 906 320 L 906 184 L 964 184" fill="none" stroke="#1d4ed8" stroke-width="1.6" stroke-linejoin="round"
+                marker-start="url(#crow-one-teal)" marker-end="url(#crow-many-blue)" />
+          <path id="e-du-fe" class="lineage-edge flow-edge flowing-line" data-from="dim_users" data-to="fact_user_events" data-kind="star"
+                d="M 878 320 L 906 320 L 906 402 L 964 402" fill="none" stroke="#1d4ed8" stroke-width="1.6" stroke-linejoin="round"
+                marker-end="url(#crow-many-blue)" />
+          <path id="e-du-fq" class="lineage-edge flow-edge flowing-line" data-from="dim_users" data-to="fact_quiz_activity" data-kind="star"
+                d="M 878 320 L 906 320 L 906 648 L 964 648" fill="none" stroke="#1d4ed8" stroke-width="1.6" stroke-linejoin="round"
+                marker-end="url(#crow-many-blue)" />
+
+          <!-- Lane 3 (x=920): dim_hubs (1) -> tasks, events, quiz -->
+          <path id="e-dh-ft" class="lineage-edge flow-edge flowing-line" data-from="dim_hubs" data-to="fact_study_tasks" data-kind="star"
+                d="M 878 586 L 920 586 L 920 202 L 964 202" fill="none" stroke="#0f766e" stroke-width="1.6" stroke-linejoin="round"
+                marker-start="url(#crow-one-teal)" marker-end="url(#crow-many-blue)" />
+          <path id="e-dh-fe" class="lineage-edge flow-edge flowing-line" data-from="dim_hubs" data-to="fact_user_events" data-kind="star"
+                d="M 878 586 L 920 586 L 920 436 L 964 436" fill="none" stroke="#0f766e" stroke-width="1.6" stroke-linejoin="round"
+                marker-end="url(#crow-many-blue)" />
+          <path id="e-dh-fq" class="lineage-edge flow-edge flowing-line" data-from="dim_hubs" data-to="fact_quiz_activity" data-kind="star"
+                d="M 878 586 L 920 586 L 920 662 L 964 662" fill="none" stroke="#0f766e" stroke-width="1.6" stroke-linejoin="round"
+                marker-end="url(#crow-many-blue)" />
+
+          <!-- Lane 4 (x=934): dim_templates (1) -> fact_user_events (N) -->
+          <path id="e-dt-fe" class="lineage-edge flow-edge flowing-line" data-from="dim_templates" data-to="fact_user_events" data-kind="star"
+                d="M 878 854 L 934 854 L 934 446 L 964 446" fill="none" stroke="#1d4ed8" stroke-width="1.5" stroke-linejoin="round"
+                marker-start="url(#crow-one-teal)" marker-end="url(#crow-many-blue)" />
+
+          <!-- ==================== CORRIDOR C: GOLD STAR SCHEMA -> BI/SRE MARTS & ASSERTIONS ==================== -->
+          <!-- fact_study_tasks -> mart_daily_kpis -->
+          <path id="e-ft-mk" class="lineage-edge flow-edge flowing-line" data-from="fact_study_tasks" data-to="mart_daily_kpis" data-kind="serving"
+                d="M 1244 134 L 1318 134" fill="none" stroke="#6d28d9" stroke-width="1.7" marker-end="url(#arrow-mart)" />
+          <!-- fact_user_events -> mart_daily_kpis -->
+          <path id="e-fe-mk" class="lineage-edge flow-edge flowing-line" data-from="fact_user_events" data-to="mart_daily_kpis" data-kind="serving"
+                d="M 1244 388 L 1272 388 L 1272 158 L 1318 158" fill="none" stroke="#6d28d9" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-mart)" />
+          <!-- dim_hubs -> mart_category_breakdown (via lane x=948 and corridor y=328 between tasks & events) -->
+          <path id="e-dh-mc" class="lineage-edge flow-edge flowing-line slow" data-from="dim_hubs" data-to="mart_category_breakdown" data-kind="serving"
+                d="M 878 552 L 948 552 L 948 328 L 1280 328 L 1280 264 L 1318 264" fill="none" stroke="#7c3aed" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#arrow-mart)" />
+          <!-- dim_templates -> mart_category_breakdown (via y=812 gap) -->
+          <path id="e-dt-mc" class="lineage-edge flow-edge flowing-line slow" data-from="dim_templates" data-to="mart_category_breakdown" data-kind="serving"
+                d="M 878 818 L 950 818 L 950 812 L 1288 812 L 1288 286 L 1318 286" fill="none" stroke="#7c3aed" stroke-width="1.35" stroke-linejoin="round" marker-end="url(#arrow-mart)" />
+          <!-- dim_users -> mart_user_engagement (via y=328 gap) -->
+          <path id="e-du-mu" class="lineage-edge flow-edge flowing-line slow" data-from="dim_users" data-to="mart_user_engagement" data-kind="serving"
+                d="M 878 328 L 1296 328 L 1296 402 L 1318 402" fill="none" stroke="#6d28d9" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-mart)" />
+          <!-- fact_sre_requests -> mart_sre_golden_signals -->
+          <path id="e-fs-ms" class="lineage-edge flow-edge flowing-line" data-from="fact_sre_requests" data-to="mart_sre_golden_signals" data-kind="serving"
+                d="M 1244 888 L 1274 888 L 1274 536 L 1318 536" fill="none" stroke="#6d28d9" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow-mart)" />
+          <!-- fact_quiz_activity -> mart_pipeline_health -->
+          <path id="e-fq-mp" class="lineage-edge flow-edge flowing-line slow" data-from="fact_quiz_activity" data-to="mart_pipeline_health" data-kind="serving"
+                d="M 1244 666 L 1318 666" fill="none" stroke="#6d28d9" stroke-width="1.5" marker-end="url(#arrow-mart)" />
+          <!-- fact_sre_requests -> mart_pipeline_health -->
+          <path id="e-fs-mp" class="lineage-edge flow-edge flowing-line slow" data-from="fact_sre_requests" data-to="mart_pipeline_health" data-kind="serving"
+                d="M 1244 854 L 1280 854 L 1280 688 L 1318 688" fill="none" stroke="#7c3aed" stroke-width="1.35" stroke-linejoin="round" marker-end="url(#arrow-mart)" />
+
+          <!-- Quality Assertions edges (green) -->
+          <!-- dim_users -> assert_dim_users_unique_pk (open corridor y=568) -->
+          <path id="e-du-au" class="lineage-edge flow-edge flowing-line slow" data-from="dim_users" data-to="assert_dim_users_unique_pk" data-kind="serving"
+                d="M 878 494 L 954 494 L 954 568 L 1302 568 L 1302 828 L 1318 828" fill="none" stroke="#15803d" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-assert)" />
+          <!-- fact_study_tasks -> assert_fact_tasks_valid_bounds -->
+          <path id="e-ft-af" class="lineage-edge flow-edge flowing-line slow" data-from="fact_study_tasks" data-to="assert_fact_tasks_valid_bounds" data-kind="serving"
+                d="M 1244 268 L 1266 268 L 1266 966 L 1318 966" fill="none" stroke="#15803d" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-assert)" />
+          <!-- dim_hubs -> assert_fact_tasks_valid_bounds (open corridor y=578) -->
+          <path id="e-dh-af" class="lineage-edge flow-edge flowing-line slow" data-from="dim_hubs" data-to="assert_fact_tasks_valid_bounds" data-kind="serving"
+                d="M 878 578 L 1294 578 L 1294 942 L 1318 942" fill="none" stroke="#15803d" stroke-width="1.35" stroke-linejoin="round" marker-end="url(#arrow-assert)" />
+
+          <!-- Animated Data Packet Pulses (pause/resume via SVG pauseAnimations()) -->
+          <g id="pulse-packets">
+            <circle class="pulse-dot" data-kind="medallion" r="3.4" fill="#d97706">
+              <animateMotion dur="2.1s" repeatCount="indefinite" path="M 240 175 L 286 175" />
+            </circle>
+            <circle class="pulse-dot" data-kind="medallion" r="3.4" fill="#d97706">
+              <animateMotion dur="2.4s" repeatCount="indefinite" path="M 240 364 L 286 364" />
+            </circle>
+            <circle class="pulse-dot" data-kind="medallion" r="3.4" fill="#d97706">
+              <animateMotion dur="2.2s" repeatCount="indefinite" path="M 240 520 L 286 520" />
+            </circle>
+            <circle class="pulse-dot" data-kind="medallion" r="3.2" fill="#475569">
+              <animateMotion dur="3.4s" repeatCount="indefinite" path="M 516 144 L 540 144 L 540 296 L 596 296" />
+            </circle>
+            <circle class="pulse-dot" data-kind="medallion" r="3.2" fill="#475569">
+              <animateMotion dur="3.8s" repeatCount="indefinite" path="M 516 172 L 532 172 L 532 560 L 596 560" />
+            </circle>
+            <circle class="pulse-dot" data-kind="star" r="3.2" fill="#0f766e">
+              <animateMotion dur="2.2s" repeatCount="indefinite" path="M 878 130 L 964 130" />
+            </circle>
+            <circle class="pulse-dot" data-kind="star" r="3.2" fill="#1d4ed8">
+              <animateMotion dur="3.0s" repeatCount="indefinite" path="M 878 320 L 906 320 L 906 402 L 964 402" />
+            </circle>
+            <circle class="pulse-dot" data-kind="star" r="3.2" fill="#0f766e">
+              <animateMotion dur="3.2s" repeatCount="indefinite" path="M 878 586 L 920 586 L 920 662 L 964 662" />
+            </circle>
+            <circle class="pulse-dot" data-kind="serving" r="3.2" fill="#6d28d9">
+              <animateMotion dur="2.0s" repeatCount="indefinite" path="M 1244 134 L 1318 134" />
+            </circle>
+            <circle class="pulse-dot" data-kind="serving" r="3.2" fill="#6d28d9">
+              <animateMotion dur="3.1s" repeatCount="indefinite" path="M 1244 888 L 1274 888 L 1274 536 L 1318 536" />
+            </circle>
+            <circle class="pulse-dot" data-kind="serving" r="3.1" fill="#15803d">
+              <animateMotion dur="3.5s" repeatCount="indefinite" path="M 1244 268 L 1266 268 L 1266 966 L 1318 966" />
+            </circle>
+          </g>
+        </g>
+
+        <!-- ==================== COLUMN 1: BRONZE CARDS ==================== -->
+        <!-- bronze_core (6 tables) -->
+        <g class="entity-node" data-id="bronze_core" data-layer="bronze" transform="translate(20, 76)">
+          <rect class="card-frame" width="220" height="202" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.3" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h204 a8,8 0 0,1 8,8 v22 h-220 z" fill="#b45309" />
+          <text x="10" y="19" font-size="11" font-weight="700" fill="#ffffff">Core Learning &amp; Users</text>
+          <text x="210" y="19" text-anchor="end" font-size="9" font-weight="600" fill="#fef3c7">6 tbl</text>
+          <g class="mono" font-size="10.5" fill="#1e293b">
+            <text x="12" y="50">• profiles</text>
+            <text x="12" y="72">• study_hubs</text>
+            <text x="12" y="94">• exams</text>
+            <text x="12" y="116">• schedule_days</text>
+            <text x="12" y="138">• schedule_tasks</text>
+            <text x="12" y="160">• curriculum_domains</text>
+          </g>
+          <line x1="0" y1="176" x2="220" y2="176" stroke="#fde68a" stroke-width="1" />
+          <rect x="10" y="182" width="132" height="14" rx="4" fill="#fef3c7" />
+          <text x="16" y="192.5" class="mono" font-size="8.5" font-weight="700" fill="#92400e">+ _ingested_at STRING</text>
+        </g>
+
+        <!-- bronze_quiz (3 tables) -->
+        <g class="entity-node" data-id="bronze_quiz" data-layer="bronze" transform="translate(20, 296)">
+          <rect class="card-frame" width="220" height="136" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.3" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h204 a8,8 0 0,1 8,8 v22 h-220 z" fill="#b45309" />
+          <text x="10" y="19" font-size="11" font-weight="700" fill="#ffffff">Quiz &amp; Templates</text>
+          <text x="210" y="19" text-anchor="end" font-size="9" font-weight="600" fill="#fef3c7">3 tbl</text>
+          <g class="mono" font-size="10.5" fill="#1e293b">
+            <text x="12" y="52">• quiz_banks</text>
+            <text x="12" y="75">• quiz_progress</text>
+            <text x="12" y="98">• templates</text>
+          </g>
+          <line x1="0" y1="110" x2="220" y2="110" stroke="#fde68a" stroke-width="1" />
+          <text x="12" y="126" class="mono" font-size="8.5" font-weight="600" fill="#92400e">JSON snapshots · WRITE_TRUNCATE</text>
+        </g>
+
+        <!-- bronze_ops (3 tables) -->
+        <g class="entity-node" data-id="bronze_ops" data-layer="bronze" transform="translate(20, 452)">
+          <rect class="card-frame" width="220" height="136" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.3" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h204 a8,8 0 0,1 8,8 v22 h-220 z" fill="#b45309" />
+          <text x="10" y="19" font-size="11" font-weight="700" fill="#ffffff">Telemetry, Audit &amp; SRE</text>
+          <text x="210" y="19" text-anchor="end" font-size="9" font-weight="600" fill="#fef3c7">3 tbl</text>
+          <g class="mono" font-size="10.5" fill="#1e293b">
+            <text x="12" y="52">• app_events</text>
+            <text x="12" y="75">• audit_logs</text>
+            <text x="12" y="98">• sre_http_metrics</text>
+          </g>
+          <line x1="0" y1="110" x2="220" y2="110" stroke="#fde68a" stroke-width="1" />
+          <text x="12" y="126" class="mono" font-size="8.5" font-weight="600" fill="#92400e">Append-heavy · Raw ISO strings</text>
+        </g>
+
+        <!-- Info Box: ELT Ingestion Contract -->
+        <g class="zone-bg" data-zone="bronze" transform="translate(20, 610)">
+          <rect width="220" height="128" rx="8" fill="#ffffff" stroke="#fcd34d" stroke-width="1.2" stroke-dasharray="4 3" />
+          <text x="12" y="21" font-size="10.5" font-weight="800" fill="#92400e">ELT INGESTION CONTRACT</text>
+          <text x="12" y="42" font-size="10" fill="#475569">• Source: Supabase Postgres RPC</text>
+          <text x="12" y="60" font-size="10" fill="#475569">• Job: <tspan class="mono" font-size="9.5">studyhub-elt-ingest</tspan></text>
+          <text x="12" y="78" font-size="10" fill="#475569">• Cadence: Every 6h (Scheduler)</text>
+          <text x="12" y="96" font-size="10" fill="#475569">• Staging: GCS <tspan class="mono" font-size="9.5">snapshots/</tspan> (30d TTL)</text>
+          <text x="12" y="114" font-size="10" fill="#475569">• Cutoff Switch: <tspan font-weight="700" fill="#b45309">2027-01-26</tspan></text>
+        </g>
+
+        <!-- Legend Box -->
+        <g class="zone-bg" data-zone="bronze" transform="translate(20, 756)">
+          <rect width="220" height="272" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" />
+          <text x="12" y="22" font-size="10.5" font-weight="800" fill="#0f172a" letter-spacing="0.04em">DIAGRAM LEGEND</text>
+          <line x1="12" y1="30" x2="208" y2="30" stroke="#e2e8f0" stroke-width="1" />
+
+          <!-- PK / FK badges -->
+          <rect x="12" y="44" width="24" height="14" rx="3" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.8" />
+          <text x="24" y="54.2" text-anchor="middle" font-size="8" font-weight="800" fill="#92400e">PK</text>
+          <text x="44" y="55" font-size="10" fill="#334155">Primary Key (Grain ID)</text>
+
+          <rect x="12" y="68" width="24" height="14" rx="3" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.8" />
+          <text x="24" y="78.2" text-anchor="middle" font-size="8" font-weight="800" fill="#1e40af">FK</text>
+          <text x="44" y="79" font-size="10" fill="#334155">Foreign Key (Join Column)</text>
+
+          <rect x="12" y="92" width="38" height="14" rx="3" fill="#e0e7ff" />
+          <text x="31" y="102" text-anchor="middle" font-size="7.5" font-weight="800" fill="#3730a3">PART</text>
+          <text x="58" y="103" font-size="10" fill="#334155">BigQuery DAY Partition</text>
+
+          <rect x="12" y="116" width="42" height="14" rx="3" fill="#ccfbf1" />
+          <text x="33" y="126" text-anchor="middle" font-size="7.5" font-weight="800" fill="#115e59">CLUST</text>
+          <text x="62" y="127" font-size="10" fill="#334155">BigQuery Clustering Keys</text>
+
+          <!-- Crow's Foot 1:N -->
+          <line x1="16" y1="152" x2="64" y2="152" stroke="#0f766e" stroke-width="1.8"
+                marker-start="url(#crow-one-teal)" marker-end="url(#crow-many-blue)" />
+          <text x="74" y="156" font-size="10" fill="#334155">1 : N Star Join (Crow's Foot)</text>
+
+          <!-- Medallion arrow -->
+          <line x1="16" y1="176" x2="64" y2="176" stroke="#b45309" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow-bronze)" />
+          <text x="74" y="180" font-size="10" fill="#334155">Bronze → Silver Lineage</text>
+
+          <!-- Serving Mart arrow -->
+          <line x1="16" y1="200" x2="64" y2="200" stroke="#6d28d9" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow-mart)" />
+          <text x="74" y="204" font-size="10" fill="#334155">Gold → BI / SRE Marts</text>
+
+          <!-- Quality Assertion arrow -->
+          <line x1="16" y1="224" x2="64" y2="224" stroke="#15803d" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow-assert)" />
+          <text x="74" y="228" font-size="10" fill="#334155">Dataform Quality Assertion</text>
+
+          <line x1="12" y1="242" x2="208" y2="242" stroke="#e2e8f0" stroke-width="1" />
+          <text x="12" y="258" font-size="9.5" font-weight="600" fill="#0f766e">Tip: Click any table to trace lineage</text>
+        </g>
+
+        <!-- ==================== COLUMN 2: SILVER CARDS ==================== -->
+        <!-- silver_core (6 views) -->
+        <g class="entity-node" data-id="silver_core" data-layer="silver" transform="translate(286, 76)">
+          <rect class="card-frame" width="230" height="202" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.3" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h214 a8,8 0 0,1 8,8 v22 h-230 z" fill="#475569" />
+          <text x="10" y="19" font-size="11" font-weight="700" fill="#ffffff">Staging Core Views</text>
+          <text x="220" y="19" text-anchor="end" font-size="9" font-weight="600" fill="#e2e8f0">6 view</text>
+          <g class="mono" font-size="10" fill="#1e293b">
+            <text x="12" y="50">stg_profiles</text>
+            <text x="12" y="72">stg_study_hubs</text>
+            <text x="12" y="94">stg_exams</text>
+            <text x="12" y="116">stg_schedule_days</text>
+            <text x="12" y="138">stg_schedule_tasks</text>
+            <text x="12" y="160">stg_curriculum_domains</text>
+          </g>
+          <line x1="0" y1="176" x2="230" y2="176" stroke="#e2e8f0" stroke-width="1" />
+          <text x="12" y="192" class="mono" font-size="8.5" font-weight="600" fill="#475569">QUALIFY ROW_NUMBER() = 1</text>
+        </g>
+
+        <!-- silver_quiz (3 views) -->
+        <g class="entity-node" data-id="silver_quiz" data-layer="silver" transform="translate(286, 296)">
+          <rect class="card-frame" width="230" height="136" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.3" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h214 a8,8 0 0,1 8,8 v22 h-230 z" fill="#475569" />
+          <text x="10" y="19" font-size="11" font-weight="700" fill="#ffffff">Staging Quiz &amp; Catalog</text>
+          <text x="220" y="19" text-anchor="end" font-size="9" font-weight="600" fill="#e2e8f0">3 view</text>
+          <g class="mono" font-size="10" fill="#1e293b">
+            <text x="12" y="52">stg_quiz_banks</text>
+            <text x="12" y="75">stg_quiz_progress</text>
+            <text x="12" y="98">stg_templates</text>
+          </g>
+          <line x1="0" y1="110" x2="230" y2="110" stroke="#e2e8f0" stroke-width="1" />
+          <text x="12" y="126" class="mono" font-size="8.5" font-weight="600" fill="#475569">SAFE_CAST counts · TRIM names</text>
+        </g>
+
+        <!-- silver_ops (3 views) -->
+        <g class="entity-node" data-id="silver_ops" data-layer="silver" transform="translate(286, 452)">
+          <rect class="card-frame" width="230" height="136" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.3" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h214 a8,8 0 0,1 8,8 v22 h-230 z" fill="#475569" />
+          <text x="10" y="19" font-size="11" font-weight="700" fill="#ffffff">Staging Events &amp; SRE</text>
+          <text x="220" y="19" text-anchor="end" font-size="9" font-weight="600" fill="#e2e8f0">3 view</text>
+          <g class="mono" font-size="10" fill="#1e293b">
+            <text x="12" y="52">stg_app_events</text>
+            <text x="12" y="75">stg_audit_logs</text>
+            <text x="12" y="98">stg_sre_http_metrics</text>
+          </g>
+          <line x1="0" y1="110" x2="230" y2="110" stroke="#e2e8f0" stroke-width="1" />
+          <text x="12" y="126" class="mono" font-size="8.5" font-weight="600" fill="#475569">SAFE.PARSE_JSON · UTC dates</text>
+        </g>
+
+        <!-- Info Box: Data Cleaning Contract -->
+        <g class="zone-bg" data-zone="silver" transform="translate(286, 610)">
+          <rect width="230" height="206" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3" />
+          <text x="12" y="21" font-size="10.5" font-weight="800" fill="#334155">DATA CLEANING CONTRACT</text>
+          <text x="12" y="42" font-size="10" fill="#475569">1. Whitespace:</text>
+          <text x="18" y="57" class="mono" font-size="9" fill="#0f172a">TRIM(col) — preserve casing</text>
+          <text x="12" y="78" font-size="10" fill="#475569">2. Safe Type Casting:</text>
+          <text x="18" y="93" class="mono" font-size="9" fill="#0f172a">SAFE_CAST(... AS INT64/DATE)</text>
+          <text x="12" y="114" font-size="10" fill="#475569">3. Semi-structured JSON:</text>
+          <text x="18" y="129" class="mono" font-size="9" fill="#0f172a">SAFE.PARSE_JSON + JSON_VALUE</text>
+          <text x="12" y="150" font-size="10" fill="#475569">4. Deduplication:</text>
+          <text x="18" y="165" class="mono" font-size="9" fill="#0f172a">ROW_NUMBER() OVER (PK, ts DESC)</text>
+          <text x="12" y="186" font-size="10" fill="#475569">5. Study Mode Flag:</text>
+          <text x="18" y="200" class="mono" font-size="9" fill="#0f172a">tag='GOAL' → is_self_study_goal</text>
+        </g>
+
+        <!-- Info Box: Storage & Compilation -->
+        <g class="zone-bg" data-zone="silver" transform="translate(286, 834)">
+          <rect width="230" height="194" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" />
+          <text x="12" y="22" font-size="10.5" font-weight="800" fill="#334155">DATAFORM RUNTIME</text>
+          <line x1="12" y1="30" x2="218" y2="30" stroke="#e2e8f0" stroke-width="1" />
+          <text x="12" y="50" font-size="10" fill="#475569">Repo: <tspan class="mono" font-size="9.5" fill="#0f172a">studyhub-warehouse</tspan></text>
+          <text x="12" y="70" font-size="10" fill="#475569">Workspace: <tspan class="mono" font-size="9.5" fill="#0f172a">studyhub-prod</tspan></text>
+          <text x="12" y="90" font-size="10" fill="#475569">Engine: <tspan class="mono" font-size="9.5" fill="#0f172a">Dataform Core 3.0.15</tspan></text>
+          <text x="12" y="110" font-size="10" fill="#475569">Region: <tspan class="mono" font-size="9.5" fill="#0f172a">us-central1</tspan></text>
+          <text x="12" y="130" font-size="10" fill="#475569">Total Files: <tspan font-weight="700" fill="#0f766e">29 (0 errors)</tspan></text>
+          <line x1="12" y1="146" x2="218" y2="146" stroke="#e2e8f0" stroke-width="1" />
+          <text x="12" y="164" font-size="9.5" fill="#64748b">12 raw sources · 12 staging views</text>
+          <text x="12" y="180" font-size="9.5" fill="#64748b">8 star schema · 5 marts · 2 asserts</text>
+        </g>
+
+        <!-- ==================== COLUMN 3A: GOLD DIMENSIONS ==================== -->
+        <!-- dim_date -->
+        <g class="entity-node" data-id="dim_date" data-layer="dim" transform="translate(598, 76)">
+          <rect class="card-frame" width="280" height="168" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h264 a8,8 0 0,1 8,8 v22 h-280 z" fill="#0f766e" />
+          <text x="10" y="19" class="mono" font-size="11.5" font-weight="700" fill="#ffffff">dim_date</text>
+          <text x="270" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#ccfbf1">DIM · CALENDAR</text>
+
+          <rect x="8" y="37" width="20" height="12" rx="2.5" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.7" />
+          <text x="18" y="46" text-anchor="middle" font-size="7" font-weight="800" fill="#92400e">PK</text>
+          <text x="34" y="46.5" class="mono" font-size="9.8" font-weight="700" fill="#0f172a">date_day</text>
+          <text x="270" y="46.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">DATE</text>
+
+          <g class="mono" font-size="9.5" fill="#334155">
+            <text x="34" y="63">year</text><text x="270" y="63" text-anchor="end" fill="#64748b">INT64</text>
+            <text x="34" y="79">month</text><text x="270" y="79" text-anchor="end" fill="#64748b">INT64</text>
+            <text x="34" y="95">year_month</text><text x="270" y="95" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="111">week_start</text><text x="270" y="111" text-anchor="end" fill="#64748b">DATE</text>
+            <text x="34" y="127">day_name · is_weekend</text><text x="270" y="127" text-anchor="end" fill="#64748b">STR/BOOL</text>
+          </g>
+          <line x1="0" y1="140" x2="280" y2="140" stroke="#ccfbf1" stroke-width="1" />
+          <rect x="8" y="146" width="124" height="15" rx="3.5" fill="#ccfbf1" />
+          <text x="14" y="156.5" font-size="8" font-weight="800" fill="#115e59">CLUST: year, month</text>
+          <text x="270" y="157" text-anchor="end" font-size="8.2" fill="#64748b">2026-12..2027-12</text>
+        </g>
+
+        <!-- dim_users -->
+        <g class="entity-node" data-id="dim_users" data-layer="dim" transform="translate(598, 268)">
+          <rect class="card-frame" width="280" height="242" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h264 a8,8 0 0,1 8,8 v22 h-280 z" fill="#0f766e" />
+          <text x="10" y="19" class="mono" font-size="11.5" font-weight="700" fill="#ffffff">dim_users</text>
+          <text x="270" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#ccfbf1">DIM · LEARNER</text>
+
+          <rect x="8" y="38" width="20" height="12" rx="2.5" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.7" />
+          <text x="18" y="47" text-anchor="middle" font-size="7" font-weight="800" fill="#92400e">PK</text>
+          <text x="34" y="47.5" class="mono" font-size="9.8" font-weight="700" fill="#0f172a">user_id</text>
+          <text x="270" y="47.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STRING</text>
+
+          <rect x="8" y="56" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="65" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="65.5" class="mono" font-size="9.6" fill="#0f172a">signup_date</text>
+          <text x="270" y="65.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">DATE → date</text>
+
+          <g class="mono" font-size="9.5" fill="#334155">
+            <text x="34" y="84">username · display_name</text><text x="270" y="84" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="102">email · signup_cohort</text><text x="270" y="102" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="120">role · status</text><text x="270" y="120" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="138">hub_count · self/exam_hub_cnt</text><text x="270" y="138" text-anchor="end" fill="#64748b">INT64</text>
+            <text x="34" y="156">total_tasks · done_tasks</text><text x="270" y="156" text-anchor="end" fill="#64748b">INT64</text>
+            <text x="34" y="174">total_hours · done_hours</text><text x="270" y="174" text-anchor="end" fill="#64748b">FLOAT64</text>
+            <text x="34" y="192">event_count · quiz_answered</text><text x="270" y="192" text-anchor="end" fill="#64748b">INT64</text>
+            <text x="34" y="208">last_active_at</text><text x="270" y="208" text-anchor="end" fill="#64748b">TIMESTAMP</text>
+          </g>
+          <line x1="0" y1="215" x2="280" y2="215" stroke="#ccfbf1" stroke-width="1" />
+          <rect x="8" y="221" width="124" height="15" rx="3.5" fill="#ccfbf1" />
+          <text x="14" y="231.5" font-size="8" font-weight="800" fill="#115e59">CLUST: role, status</text>
+          <text x="270" y="232" text-anchor="end" font-size="8.2" fill="#15803d" font-weight="700">✓ assert_unique_pk</text>
+        </g>
+
+        <!-- dim_hubs -->
+        <g class="entity-node" data-id="dim_hubs" data-layer="dim" transform="translate(598, 534)">
+          <rect class="card-frame" width="280" height="250" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h264 a8,8 0 0,1 8,8 v22 h-280 z" fill="#0f766e" />
+          <text x="10" y="19" class="mono" font-size="11.5" font-weight="700" fill="#ffffff">dim_hubs</text>
+          <text x="270" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#ccfbf1">DIM · STUDY HUB</text>
+
+          <rect x="8" y="38" width="20" height="12" rx="2.5" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.7" />
+          <text x="18" y="47" text-anchor="middle" font-size="7" font-weight="800" fill="#92400e">PK</text>
+          <text x="34" y="47.5" class="mono" font-size="9.8" font-weight="700" fill="#0f172a">hub_id</text>
+          <text x="270" y="47.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STRING</text>
+
+          <rect x="8" y="56" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="65" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="65.5" class="mono" font-size="9.6" fill="#0f172a">owner_id</text>
+          <text x="270" y="65.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STR → users</text>
+
+          <rect x="8" y="74" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="83" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="83.5" class="mono" font-size="9.5" fill="#0f172a">cloned_from_template_id</text>
+          <text x="270" y="83.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STR → tpl</text>
+
+          <g class="mono" font-size="9.5" fill="#334155">
+            <text x="34" y="102">slug · title</text><text x="270" y="102" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="120">category (8 canonical)</text><text x="270" y="120" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="138">plan_mode (self_study|exam)</text><text x="270" y="138" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="156">is_public · start_date</text><text x="270" y="156" text-anchor="end" fill="#64748b">BOOL/DATE</text>
+            <text x="34" y="174">exam_count · domain_count</text><text x="270" y="174" text-anchor="end" fill="#64748b">INT64</text>
+            <text x="34" y="192">total_tasks · done_hours</text><text x="270" y="192" text-anchor="end" fill="#64748b">INT/FLOAT</text>
+            <text x="34" y="210">completion_pct (0..100)</text><text x="270" y="210" text-anchor="end" fill="#64748b">FLOAT64</text>
+          </g>
+          <line x1="0" y1="222" x2="280" y2="222" stroke="#ccfbf1" stroke-width="1" />
+          <rect x="8" y="228" width="144" height="15" rx="3.5" fill="#ccfbf1" />
+          <text x="14" y="238.5" font-size="8" font-weight="800" fill="#115e59">CLUST: category, plan_mode</text>
+          <text x="270" y="239" text-anchor="end" font-size="8.2" fill="#15803d" font-weight="700">✓ bounds</text>
+        </g>
+
+        <!-- dim_templates -->
+        <g class="entity-node" data-id="dim_templates" data-layer="dim" transform="translate(598, 808)">
+          <rect class="card-frame" width="280" height="220" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h264 a8,8 0 0,1 8,8 v22 h-280 z" fill="#0f766e" />
+          <text x="10" y="19" class="mono" font-size="11.5" font-weight="700" fill="#ffffff">dim_templates</text>
+          <text x="270" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#ccfbf1">DIM · CATALOG</text>
+
+          <rect x="8" y="39" width="20" height="12" rx="2.5" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.7" />
+          <text x="18" y="48" text-anchor="middle" font-size="7" font-weight="800" fill="#92400e">PK</text>
+          <text x="34" y="48.5" class="mono" font-size="9.8" font-weight="700" fill="#0f172a">template_id</text>
+          <text x="270" y="48.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STRING</text>
+
+          <g class="mono" font-size="9.5" fill="#334155">
+            <text x="34" y="69">slug · title</text><text x="270" y="69" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="89">category · difficulty</text><text x="270" y="89" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="109">plan_mode · status</text><text x="270" y="109" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="129">is_featured · is_official</text><text x="270" y="129" text-anchor="end" fill="#64748b">BOOL</text>
+            <text x="34" y="149">total_hours · exam_count</text><text x="270" y="149" text-anchor="end" fill="#64748b">NUM/INT</text>
+            <text x="34" y="169">clone_count</text><text x="270" y="169" text-anchor="end" fill="#64748b">INT64</text>
+            <text x="34" y="185">created_date</text><text x="270" y="185" text-anchor="end" fill="#64748b">DATE</text>
+          </g>
+          <line x1="0" y1="192" x2="280" y2="192" stroke="#ccfbf1" stroke-width="1" />
+          <rect x="8" y="198" width="136" height="15" rx="3.5" fill="#ccfbf1" />
+          <text x="14" y="208.5" font-size="8" font-weight="800" fill="#115e59">CLUST: category, status</text>
+        </g>
+
+        <!-- ==================== COLUMN 3B: GOLD FACTS ==================== -->
+        <!-- fact_study_tasks -->
+        <g class="entity-node" data-id="fact_study_tasks" data-layer="fact" transform="translate(964, 76)">
+          <rect class="card-frame" width="280" height="240" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h264 a8,8 0 0,1 8,8 v22 h-280 z" fill="#1d4ed8" />
+          <text x="10" y="19" class="mono" font-size="11.5" font-weight="700" fill="#ffffff">fact_study_tasks</text>
+          <text x="270" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#dbeafe">FACT · TASK GRAIN</text>
+
+          <rect x="8" y="37" width="20" height="12" rx="2.5" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.7" />
+          <text x="18" y="46" text-anchor="middle" font-size="7" font-weight="800" fill="#92400e">PK</text>
+          <text x="34" y="46.5" class="mono" font-size="9.8" font-weight="700" fill="#0f172a">task_id</text>
+          <text x="270" y="46.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STRING</text>
+
+          <rect x="8" y="55" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="64" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="64.5" class="mono" font-size="9.6" fill="#0f172a">task_date</text>
+          <text x="270" y="64.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">DATE → date</text>
+
+          <rect x="8" y="73" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="82" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="82.5" class="mono" font-size="9.6" fill="#0f172a">user_id</text>
+          <text x="270" y="82.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STR → users</text>
+
+          <rect x="8" y="91" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="100" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="100.5" class="mono" font-size="9.6" fill="#0f172a">hub_id</text>
+          <text x="270" y="100.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STR → hubs</text>
+
+          <g class="mono" font-size="9.5" fill="#334155">
+            <text x="34" y="119">day_id · exam_id</text><text x="270" y="119" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="137">category · plan_mode</text><text x="270" y="137" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="155">goal_tag · is_self_study_goal</text><text x="270" y="155" text-anchor="end" fill="#64748b">STR/BOOL</text>
+            <text x="34" y="173">hours · completed_hours</text><text x="270" y="173" text-anchor="end" fill="#64748b">FLOAT64</text>
+            <text x="34" y="191">is_done · is_weekend</text><text x="270" y="191" text-anchor="end" fill="#64748b">BOOL</text>
+          </g>
+          <line x1="0" y1="205" x2="280" y2="205" stroke="#dbeafe" stroke-width="1" />
+          <rect x="8" y="213" width="96" height="16" rx="3.5" fill="#e0e7ff" />
+          <text x="14" y="224" font-size="8" font-weight="800" fill="#3730a3">PART: task_date</text>
+          <rect x="110" y="213" width="154" height="16" rx="3.5" fill="#ccfbf1" />
+          <text x="116" y="224" font-size="8" font-weight="800" fill="#115e59">CLUST: category, plan_mode</text>
+        </g>
+
+        <!-- fact_user_events -->
+        <g class="entity-node" data-id="fact_user_events" data-layer="fact" transform="translate(964, 340)">
+          <rect class="card-frame" width="280" height="222" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h264 a8,8 0 0,1 8,8 v22 h-280 z" fill="#1d4ed8" />
+          <text x="10" y="19" class="mono" font-size="11.5" font-weight="700" fill="#ffffff">fact_user_events</text>
+          <text x="270" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#dbeafe">FACT · TELEMETRY</text>
+
+          <rect x="8" y="37" width="20" height="12" rx="2.5" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.7" />
+          <text x="18" y="46" text-anchor="middle" font-size="7" font-weight="800" fill="#92400e">PK</text>
+          <text x="34" y="46.5" class="mono" font-size="9.8" font-weight="700" fill="#0f172a">event_id</text>
+          <text x="270" y="46.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STRING</text>
+
+          <rect x="8" y="55" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="64" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="64.5" class="mono" font-size="9.6" fill="#0f172a">user_id</text>
+          <text x="270" y="64.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STR → users</text>
+
+          <rect x="8" y="73" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="82" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="82.5" class="mono" font-size="9.6" fill="#0f172a">hub_id · template_id</text>
+          <text x="270" y="82.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">→ hubs / tpl</text>
+
+          <rect x="8" y="91" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="100" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="100.5" class="mono" font-size="9.6" fill="#0f172a">event_date</text>
+          <text x="270" y="100.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">DATE → date</text>
+
+          <g class="mono" font-size="9.5" fill="#334155">
+            <text x="34" y="119">event_name · path</text><text x="270" y="119" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="137">category · source · slug</text><text x="270" y="137" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="155">metadata_json</text><text x="270" y="155" text-anchor="end" fill="#64748b">JSON</text>
+            <text x="34" y="173">created_at</text><text x="270" y="173" text-anchor="end" fill="#64748b">TIMESTAMP</text>
+          </g>
+          <line x1="0" y1="187" x2="280" y2="187" stroke="#dbeafe" stroke-width="1" />
+          <rect x="8" y="195" width="99" height="16" rx="3.5" fill="#e0e7ff" />
+          <text x="14" y="206" font-size="8" font-weight="800" fill="#3730a3">PART: event_date</text>
+          <rect x="112" y="195" width="159" height="16" rx="3.5" fill="#ccfbf1" />
+          <text x="117" y="206" font-size="7.8" font-weight="800" fill="#115e59">CLUST: event_name, category</text>
+        </g>
+
+        <!-- fact_quiz_activity -->
+        <g class="entity-node" data-id="fact_quiz_activity" data-layer="fact" transform="translate(964, 586)">
+          <rect class="card-frame" width="280" height="214" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h264 a8,8 0 0,1 8,8 v22 h-280 z" fill="#1d4ed8" />
+          <text x="10" y="19" class="mono" font-size="11.5" font-weight="700" fill="#ffffff">fact_quiz_activity</text>
+          <text x="270" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#dbeafe">FACT · QUIZ</text>
+
+          <rect x="8" y="37" width="20" height="12" rx="2.5" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.7" />
+          <text x="18" y="46" text-anchor="middle" font-size="7" font-weight="800" fill="#92400e">PK</text>
+          <text x="34" y="46.5" class="mono" font-size="9.8" font-weight="700" fill="#0f172a">progress_id</text>
+          <text x="270" y="46.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STRING</text>
+
+          <rect x="8" y="55" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="64" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="64.5" class="mono" font-size="9.6" fill="#0f172a">user_id</text>
+          <text x="270" y="64.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STR → users</text>
+
+          <rect x="8" y="73" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="82" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="82.5" class="mono" font-size="9.6" fill="#0f172a">hub_id</text>
+          <text x="270" y="82.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STR → hubs</text>
+
+          <rect x="8" y="91" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="100" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="100.5" class="mono" font-size="9.6" fill="#0f172a">activity_date</text>
+          <text x="270" y="100.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">DATE → date</text>
+
+          <g class="mono" font-size="9.5" fill="#334155">
+            <text x="34" y="119">quiz_id · quiz_title</text><text x="270" y="119" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="137">question_count · answered</text><text x="270" y="137" text-anchor="end" fill="#64748b">INT64</text>
+            <text x="34" y="155">wrong_cnt · bookmark · mock</text><text x="270" y="155" text-anchor="end" fill="#64748b">INT64</text>
+            <text x="34" y="172">accuracy_pct</text><text x="270" y="172" text-anchor="end" fill="#64748b">FLOAT64</text>
+          </g>
+          <line x1="0" y1="181" x2="280" y2="181" stroke="#dbeafe" stroke-width="1" />
+          <rect x="8" y="188" width="136" height="16" rx="3.5" fill="#ccfbf1" />
+          <text x="14" y="199" font-size="8" font-weight="800" fill="#115e59">CLUST: quiz_id, user_id</text>
+        </g>
+
+        <!-- fact_sre_requests -->
+        <g class="entity-node" data-id="fact_sre_requests" data-layer="fact" transform="translate(964, 824)">
+          <rect class="card-frame" width="280" height="204" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h264 a8,8 0 0,1 8,8 v22 h-280 z" fill="#1d4ed8" />
+          <text x="10" y="19" class="mono" font-size="11.5" font-weight="700" fill="#ffffff">fact_sre_requests</text>
+          <text x="270" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#dbeafe">FACT · SRE SLI</text>
+
+          <rect x="8" y="38" width="20" height="12" rx="2.5" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.7" />
+          <text x="18" y="47" text-anchor="middle" font-size="7" font-weight="800" fill="#92400e">PK</text>
+          <text x="34" y="47.5" class="mono" font-size="9.8" font-weight="700" fill="#0f172a">metric_id</text>
+          <text x="270" y="47.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">STRING</text>
+
+          <rect x="8" y="56" width="20" height="12" rx="2.5" fill="#dbeafe" stroke="#60a5fa" stroke-width="0.7" />
+          <text x="18" y="65" text-anchor="middle" font-size="7" font-weight="800" fill="#1e40af">FK</text>
+          <text x="34" y="65.5" class="mono" font-size="9.6" fill="#0f172a">request_date</text>
+          <text x="270" y="65.5" text-anchor="end" class="mono" font-size="8.8" fill="#64748b">DATE → date</text>
+
+          <g class="mono" font-size="9.5" fill="#334155">
+            <text x="34" y="85">service · route</text><text x="270" y="85" text-anchor="end" fill="#64748b">STRING</text>
+            <text x="34" y="103">method · status_code</text><text x="270" y="103" text-anchor="end" fill="#64748b">STR/INT64</text>
+            <text x="34" y="121">latency_ms</text><text x="270" y="121" text-anchor="end" fill="#64748b">INT64</text>
+            <text x="34" y="139">is_error (status &gt;= 500)</text><text x="270" y="139" text-anchor="end" fill="#64748b">BOOL</text>
+            <text x="34" y="157">source (probe|api)</text><text x="270" y="157" text-anchor="end" fill="#64748b">STRING</text>
+          </g>
+          <line x1="0" y1="170" x2="280" y2="170" stroke="#dbeafe" stroke-width="1" />
+          <rect x="8" y="178" width="110" height="16" rx="3.5" fill="#e0e7ff" />
+          <text x="14" y="189" font-size="8" font-weight="800" fill="#3730a3">PART: request_date</text>
+          <rect x="123" y="178" width="144" height="16" rx="3.5" fill="#ccfbf1" />
+          <text x="128" y="189" font-size="8" font-weight="800" fill="#115e59">CLUST: service, route</text>
+        </g>
+
+        <!-- ==================== COLUMN 4: SERVING MARTS & ASSERTIONS ==================== -->
+        <!-- mart_daily_kpis -->
+        <g class="entity-node" data-id="mart_daily_kpis" data-layer="mart" transform="translate(1318, 76)">
+          <rect class="card-frame" width="302" height="124" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h286 a8,8 0 0,1 8,8 v22 h-302 z" fill="#6d28d9" />
+          <text x="10" y="19" class="mono" font-size="11" font-weight="700" fill="#ffffff">mart_daily_kpis</text>
+          <text x="292" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#ede9fe">BI MART</text>
+          <g font-size="9.5" fill="#334155">
+            <text x="12" y="48">Time-series window: <tspan class="mono" font-weight="600">-30d .. +14d</tspan></text>
+            <text x="12" y="65" class="mono" font-size="9">new_users · new_hubs · active_users</text>
+            <text x="12" y="81" class="mono" font-size="9">rolling_7d_events · cumulative_users</text>
+          </g>
+          <line x1="0" y1="92" x2="302" y2="92" stroke="#ede9fe" stroke-width="1" />
+          <rect x="8" y="99" width="112" height="16" rx="3.5" fill="#e0e7ff" />
+          <text x="14" y="110" font-size="8" font-weight="800" fill="#3730a3">PART: metric_date</text>
+          <text x="292" y="110" text-anchor="end" font-size="8.5" fill="#6d28d9" font-weight="600">Window Functions</text>
+        </g>
+
+        <!-- mart_category_breakdown -->
+        <g class="entity-node" data-id="mart_category_breakdown" data-layer="mart" transform="translate(1318, 216)">
+          <rect class="card-frame" width="302" height="114" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h286 a8,8 0 0,1 8,8 v22 h-302 z" fill="#6d28d9" />
+          <text x="10" y="19" class="mono" font-size="11" font-weight="700" fill="#ffffff">mart_category_breakdown</text>
+          <text x="292" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#ede9fe">BI MART</text>
+          <g font-size="9.5" fill="#334155">
+            <text x="12" y="48">8 canonical categories (medicine → general)</text>
+            <text x="12" y="65" class="mono" font-size="9">hub_count · self_study_cnt · exam_prep_cnt</text>
+            <text x="12" y="81" class="mono" font-size="9">template_count · completion_pct</text>
+          </g>
+          <line x1="0" y1="90" x2="302" y2="90" stroke="#ede9fe" stroke-width="1" />
+          <text x="12" y="105" font-size="8.5" fill="#6d28d9" font-weight="600">Feeds Admin BI Donut &amp; Category Bars</text>
+        </g>
+
+        <!-- mart_user_engagement -->
+        <g class="entity-node" data-id="mart_user_engagement" data-layer="mart" transform="translate(1318, 346)">
+          <rect class="card-frame" width="302" height="114" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h286 a8,8 0 0,1 8,8 v22 h-302 z" fill="#6d28d9" />
+          <text x="10" y="19" class="mono" font-size="11" font-weight="700" fill="#ffffff">mart_user_engagement</text>
+          <text x="292" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#ede9fe">BI MART</text>
+          <g font-size="9.5" fill="#334155">
+            <text x="12" y="48">Ranked learner activity &amp; retention view</text>
+            <text x="12" y="65" class="mono" font-size="9">completion_pct · quiz_mock_attempts</text>
+            <text x="12" y="81" class="mono" font-size="9">days_since_active · signup_cohort</text>
+          </g>
+          <line x1="0" y1="90" x2="302" y2="90" stroke="#ede9fe" stroke-width="1" />
+          <text x="12" y="105" font-size="8.5" fill="#6d28d9" font-weight="600">Ordered by done_hours DESC, events DESC</text>
+        </g>
+
+        <!-- mart_sre_golden_signals -->
+        <g class="entity-node" data-id="mart_sre_golden_signals" data-layer="mart" transform="translate(1318, 476)">
+          <rect class="card-frame" width="302" height="122" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h286 a8,8 0 0,1 8,8 v22 h-302 z" fill="#6d28d9" />
+          <text x="10" y="19" class="mono" font-size="11" font-weight="700" fill="#ffffff">mart_sre_golden_signals</text>
+          <text x="292" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#ede9fe">SRE MART</text>
+          <g font-size="9.5" fill="#334155">
+            <text x="12" y="48">Four Golden Signals rollup (last 30d)</text>
+            <text x="12" y="66" class="mono" font-size="9">availability_pct · error_rate_pct</text>
+            <text x="12" y="83" class="mono" font-size="9">p50 / p95 / p99_latency_ms (approx)</text>
+          </g>
+          <line x1="0" y1="94" x2="302" y2="94" stroke="#ede9fe" stroke-width="1" />
+          <text x="12" y="111" font-size="8.5" fill="#6d28d9" font-weight="600">Grouped by (service, route) · SLO 99.5%</text>
+        </g>
+
+        <!-- mart_pipeline_health -->
+        <g class="entity-node" data-id="mart_pipeline_health" data-layer="mart" transform="translate(1318, 614)">
+          <rect class="card-frame" width="302" height="106" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h286 a8,8 0 0,1 8,8 v22 h-302 z" fill="#6d28d9" />
+          <text x="10" y="19" class="mono" font-size="11" font-weight="700" fill="#ffffff">mart_pipeline_health</text>
+          <text x="292" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#ede9fe">OPS MART</text>
+          <g font-size="9.5" fill="#334155">
+            <text x="12" y="48">Cross-layer row count &amp; freshness audit</text>
+            <text x="12" y="65" class="mono" font-size="9">layer · table_name · row_count · last_ts</text>
+          </g>
+          <line x1="0" y1="78" x2="302" y2="78" stroke="#ede9fe" stroke-width="1" />
+          <text x="12" y="95" font-size="8.5" fill="#6d28d9" font-weight="600">Monitors 12 Silver + Gold warehouse tables</text>
+        </g>
+
+        <!-- assert_dim_users_unique_pk -->
+        <g class="entity-node" data-id="assert_dim_users_unique_pk" data-layer="assert" transform="translate(1318, 766)">
+          <rect class="card-frame" width="302" height="120" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h286 a8,8 0 0,1 8,8 v22 h-302 z" fill="#15803d" />
+          <text x="10" y="19" class="mono" font-size="10.4" font-weight="700" fill="#ffffff">assert_dim_users_unique_pk</text>
+          <text x="292" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#dcfce7">ASSERT</text>
+          <g font-size="9.5" fill="#334155">
+            <text x="12" y="49">Checks <tspan class="mono" font-weight="700">dim_users.user_id</tspan> integrity:</text>
+            <text x="12" y="68" class="mono" font-size="9" fill="#14532d">HAVING user_id IS NULL OR cnt &gt; 1</text>
+          </g>
+          <line x1="0" y1="88" x2="302" y2="88" stroke="#dcfce7" stroke-width="1" />
+          <text x="12" y="106" font-size="8.5" fill="#15803d" font-weight="700">✓ Pass Condition: 0 failing rows returned</text>
+        </g>
+
+        <!-- assert_fact_tasks_valid_bounds -->
+        <g class="entity-node" data-id="assert_fact_tasks_valid_bounds" data-layer="assert" transform="translate(1318, 904)">
+          <rect class="card-frame" width="302" height="124" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h286 a8,8 0 0,1 8,8 v22 h-302 z" fill="#15803d" />
+          <text x="10" y="19" class="mono" font-size="10.2" font-weight="700" fill="#ffffff">assert_fact_tasks_valid_bounds</text>
+          <text x="292" y="19" text-anchor="end" font-size="8.5" font-weight="700" fill="#dcfce7">ASSERT</text>
+          <g font-size="9.5" fill="#334155">
+            <text x="12" y="48">Business range guardrails:</text>
+            <text x="12" y="66" class="mono" font-size="9" fill="#14532d">• fact_study_tasks.hours &gt;= 0</text>
+            <text x="12" y="82" class="mono" font-size="9" fill="#14532d">• dim_hubs.completion_pct ∈ [0..100]</text>
+          </g>
+          <line x1="0" y1="92" x2="302" y2="92" stroke="#dcfce7" stroke-width="1" />
+          <text x="12" y="111" font-size="8.5" fill="#15803d" font-weight="700">✓ Pass Condition: 0 failing rows returned</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Bottom Interactive Inspector Bar -->
+    <footer class="inspector" id="inspector">
+      <div class="inspector-main">
+        <span class="insp-badge" id="insp-badge">Overview</span>
+        <span class="insp-name" id="insp-name">studyhub-warehouse (29 Dataform files)</span>
+        <span class="insp-meta" id="insp-meta">12 Bronze tables → 12 Silver views → 4 Dimensions + 4 Facts → 5 BI/SRE Marts + 2 Assertions</span>
+      </div>
+      <div class="insp-lineage" id="insp-lineage">
+        <span class="insp-hint">Hover or click any entity card to inspect its grain, BigQuery storage, and upstream/downstream lineage.</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const svg = document.getElementById("dm-svg");
+      const nodes = Array.from(document.querySelectorAll(".entity-node"));
+      const edges = Array.from(document.querySelectorAll(".lineage-edge"));
+      const pulses = Array.from(document.querySelectorAll(".pulse-dot"));
+      const zones = Array.from(document.querySelectorAll(".zone-bg"));
+      const filterBtns = Array.from(document.querySelectorAll(".filter-btn"));
+      const animBtn = document.getElementById("btn-toggle-anim");
+      const animLabel = document.getElementById("anim-label");
+
+      const inspBadge = document.getElementById("insp-badge");
+      const inspName = document.getElementById("insp-name");
+      const inspMeta = document.getElementById("insp-meta");
+      const inspLineage = document.getElementById("insp-lineage");
+
+      const META = {
+        bronze_core: {
+          layer: "Bronze · Raw",
+          name: "studyhub_raw.{profiles, study_hubs, exams, schedule_days, schedule_tasks, curriculum_domains}",
+          meta: "NDJSON snapshot from Supabase RPC · WRITE_TRUNCATE · + _ingested_at STRING",
+          up: ["Supabase Postgres"],
+          down: ["silver_core"]
+        },
+        bronze_quiz: {
+          layer: "Bronze · Raw",
+          name: "studyhub_raw.{quiz_banks, quiz_progress, templates}",
+          meta: "NDJSON snapshot from Supabase RPC · WRITE_TRUNCATE · + _ingested_at STRING",
+          up: ["Supabase Postgres"],
+          down: ["silver_quiz"]
+        },
+        bronze_ops: {
+          layer: "Bronze · Raw",
+          name: "studyhub_raw.{app_events, audit_logs, sre_http_metrics}",
+          meta: "Append-heavy telemetry, audit logs & HTTP SLI probes · raw ISO timestamps",
+          up: ["Supabase Postgres"],
+          down: ["silver_ops"]
+        },
+        silver_core: {
+          layer: "Silver · Staging",
+          name: "studyhub_staging.stg_{profiles, study_hubs, exams, schedule_days, schedule_tasks, curriculum_domains}",
+          meta: "6 SQLX views · TRIM() · SAFE_CAST() · QUALIFY ROW_NUMBER() = 1 dedup",
+          up: ["bronze_core"],
+          down: ["dim_users", "dim_hubs", "fact_study_tasks"]
+        },
+        silver_quiz: {
+          layer: "Silver · Staging",
+          name: "studyhub_staging.stg_{quiz_banks, quiz_progress, templates}",
+          meta: "3 SQLX views · SAFE_CAST counters · normalized quiz & template catalog",
+          up: ["bronze_quiz"],
+          down: ["dim_templates", "dim_users", "fact_quiz_activity"]
+        },
+        silver_ops: {
+          layer: "Silver · Staging",
+          name: "studyhub_staging.stg_{app_events, audit_logs, sre_http_metrics}",
+          meta: "3 SQLX views · SAFE.PARSE_JSON() · UTC TIMESTAMP/DATE parsing",
+          up: ["bronze_ops"],
+          down: ["dim_users", "fact_user_events", "fact_sre_requests"]
+        },
+        dim_date: {
+          layer: "Gold · Dimension",
+          name: "studyhub_marts.dim_date",
+          meta: "Grain: 1 row/day (2026-12-01..2027-12-31) · CLUSTER BY year, month",
+          up: ["GENERATE_DATE_ARRAY"],
+          down: ["fact_study_tasks", "fact_user_events", "fact_quiz_activity", "fact_sre_requests", "mart_daily_kpis"]
+        },
+        dim_users: {
+          layer: "Gold · Dimension",
+          name: "studyhub_marts.dim_users",
+          meta: "Grain: 1 row/user · CLUSTER BY role, status · enriched with hub/event/quiz metrics",
+          up: ["silver_core", "silver_quiz", "silver_ops", "dim_hubs"],
+          down: ["dim_hubs", "fact_study_tasks", "fact_user_events", "fact_quiz_activity", "mart_user_engagement", "assert_dim_users_unique_pk"]
+        },
+        dim_hubs: {
+          layer: "Gold · Dimension",
+          name: "studyhub_marts.dim_hubs",
+          meta: "Grain: 1 row/study hub · CLUSTER BY category, plan_mode · infers self_study vs exam_prep",
+          up: ["silver_core", "dim_users", "dim_templates"],
+          down: ["fact_study_tasks", "fact_user_events", "fact_quiz_activity", "mart_category_breakdown", "assert_fact_tasks_valid_bounds"]
+        },
+        dim_templates: {
+          layer: "Gold · Dimension",
+          name: "studyhub_marts.dim_templates",
+          meta: "Grain: 1 row/template · CLUSTER BY category, status · tracks official & clone_count",
+          up: ["silver_quiz"],
+          down: ["dim_hubs", "fact_user_events", "mart_category_breakdown"]
+        },
+        fact_study_tasks: {
+          layer: "Gold · Fact",
+          name: "studyhub_marts.fact_study_tasks",
+          meta: "Grain: 1 row/scheduled task · PARTITION BY task_date · CLUSTER BY category, plan_mode",
+          up: ["silver_core", "dim_date", "dim_users", "dim_hubs"],
+          down: ["mart_daily_kpis", "assert_fact_tasks_valid_bounds"]
+        },
+        fact_user_events: {
+          layer: "Gold · Fact",
+          name: "studyhub_marts.fact_user_events",
+          meta: "Grain: 1 row/telemetry event · PARTITION BY event_date · CLUSTER BY event_name, category",
+          up: ["silver_ops", "dim_date", "dim_users", "dim_hubs", "dim_templates"],
+          down: ["mart_daily_kpis"]
+        },
+        fact_quiz_activity: {
+          layer: "Gold · Fact",
+          name: "studyhub_marts.fact_quiz_activity",
+          meta: "Grain: 1 row/user quiz progress · CLUSTER BY quiz_id, user_id · computes accuracy_pct",
+          up: ["silver_quiz", "dim_date", "dim_users", "dim_hubs"],
+          down: ["mart_pipeline_health"]
+        },
+        fact_sre_requests: {
+          layer: "Gold · Fact",
+          name: "studyhub_marts.fact_sre_requests",
+          meta: "Grain: 1 row/HTTP request or probe · PARTITION BY request_date · CLUSTER BY service, route",
+          up: ["silver_ops", "dim_date"],
+          down: ["mart_sre_golden_signals", "mart_pipeline_health"]
+        },
+        mart_daily_kpis: {
+          layer: "Serving · BI Mart",
+          name: "studyhub_marts.mart_daily_kpis",
+          meta: "PARTITION BY metric_date · 7d rolling averages & cumulative user window (-30d..+14d)",
+          up: ["dim_date", "fact_study_tasks", "fact_user_events"],
+          down: ["Admin Analytics BI"]
+        },
+        mart_category_breakdown: {
+          layer: "Serving · BI Mart",
+          name: "studyhub_marts.mart_category_breakdown",
+          meta: "8 canonical categories × hub_count, self_study/exam mix, template_uses, completion_pct",
+          up: ["dim_hubs", "dim_templates"],
+          down: ["Admin Analytics BI"]
+        },
+        mart_user_engagement: {
+          layer: "Serving · BI Mart",
+          name: "studyhub_marts.mart_user_engagement",
+          meta: "Ranked learner table with completion_pct, quiz_mock_attempts, and days_since_active",
+          up: ["dim_users"],
+          down: ["Admin Analytics BI"]
+        },
+        mart_sre_golden_signals: {
+          layer: "Serving · SRE Mart",
+          name: "studyhub_marts.mart_sre_golden_signals",
+          meta: "30d Four Golden Signals per (service, route): availability, error rate, p50/p95/p99 latency",
+          up: ["fact_sre_requests"],
+          down: ["Admin SRE Console"]
+        },
+        mart_pipeline_health: {
+          layer: "Serving · Ops Mart",
+          name: "studyhub_marts.mart_pipeline_health",
+          meta: "Monitors row counts & freshness across 12 Silver + Gold warehouse tables",
+          up: ["fact_quiz_activity", "fact_sre_requests", "All Gold Marts"],
+          down: ["Admin Operations"]
+        },
+        assert_dim_users_unique_pk: {
+          layer: "Quality · Assertion",
+          name: "studyhub_marts.assert_dim_users_unique_pk",
+          meta: "Fails Dataform run if dim_users.user_id is NULL or duplicated (cnt > 1)",
+          up: ["dim_users"],
+          down: ["Dataform CI Gate"]
+        },
+        assert_fact_tasks_valid_bounds: {
+          layer: "Quality · Assertion",
+          name: "studyhub_marts.assert_fact_tasks_valid_bounds",
+          meta: "Fails if fact_study_tasks.hours < 0 or dim_hubs.completion_pct outside 0..100",
+          up: ["fact_study_tasks", "dim_hubs"],
+          down: ["Dataform CI Gate"]
+        }
+      };
+
+      const LAYER_COLORS = {
+        bronze: { bg: "#fef3c7", color: "#92400e" },
+        silver: { bg: "#e2e8f0", color: "#334155" },
+        dim: { bg: "#ccfbf1", color: "#115e59" },
+        fact: { bg: "#dbeafe", color: "#1e40af" },
+        mart: { bg: "#ede9fe", color: "#5b21b6" },
+        assert: { bg: "#dcfce7", color: "#15803d" }
+      };
+
+      let currentView = "all";
+      let pinnedNodeId = null;
+      let animRunning = true;
+
+      function applyViewFilter(view) {
+        currentView = view;
+        pinnedNodeId = null;
+        clearSelectionVisuals();
+
+        filterBtns.forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+
+        if (view === "all") {
+          setOverviewInspector();
+          return;
+        }
+
+        const allowLayer = {
+          star: new Set(["dim", "fact"]),
+          medallion: new Set(["bronze", "silver", "dim", "fact"]),
+          serving: new Set(["dim", "fact", "mart", "assert"])
+        }[view];
+
+        const allowKind = {
+          star: new Set(["star"]),
+          medallion: new Set(["medallion"]),
+          serving: new Set(["serving"])
+        }[view];
+
+        nodes.forEach((n) => {
+          n.classList.toggle("dimmed", !allowLayer.has(n.dataset.layer));
+        });
+
+        edges.forEach((e) => {
+          const ok = allowKind.has(e.dataset.kind);
+          e.classList.toggle("dimmed", !ok);
+          e.classList.toggle("edge-active", ok && view !== "medallion");
+        });
+
+        pulses.forEach((p) => {
+          p.classList.toggle("dimmed", !allowKind.has(p.dataset.kind));
+        });
+
+        zones.forEach((z) => {
+          const zName = z.dataset.zone;
+          let keep = true;
+          if (view === "star") keep = zName === "gold";
+          if (view === "medallion") keep = zName !== "serving";
+          if (view === "serving") keep = zName === "gold" || zName === "serving";
+          z.classList.toggle("dimmed", !keep);
+        });
+
+        const viewDescriptions = {
+          star: ["Star Schema ERD", "4 Dimensions × 4 Facts · Crow's Foot 1:N Joins", "Highlighting conformed dimensions, partitioned facts, and foreign-key relationships."],
+          medallion: ["Medallion Lineage", "Bronze (studyhub_raw) → Silver (studyhub_staging) → Gold", "Highlighting raw NDJSON ingestion, SQLX cleaning views, and warehouse load paths."],
+          serving: ["BI, SRE & Quality", "5 Serving Marts + 2 Dataform Quality Assertions", "Highlighting downstream KPI marts, Golden Signals rollups, and integrity checks."]
+        }[view];
+
+        inspBadge.style.background = "#ccfbf1";
+        inspBadge.style.color = "#115e59";
+        inspBadge.textContent = viewDescriptions[0];
+        inspName.textContent = viewDescriptions[1];
+        inspMeta.textContent = viewDescriptions[2];
+        inspLineage.innerHTML = `<button type="button" class="clear-btn" id="btn-reset-view">Show Full Model</button>`;
+        const rb = document.getElementById("btn-reset-view");
+        if (rb) rb.addEventListener("click", () => applyViewFilter("all"));
+      }
+
+      function clearSelectionVisuals() {
+        nodes.forEach((n) => n.classList.remove("dimmed", "selected"));
+        edges.forEach((e) => e.classList.remove("dimmed", "edge-active"));
+        pulses.forEach((p) => p.classList.remove("dimmed"));
+        zones.forEach((z) => z.classList.remove("dimmed"));
+      }
+
+      function setOverviewInspector() {
+        inspBadge.style.background = "#e2e8f0";
+        inspBadge.style.color = "#334155";
+        inspBadge.textContent = "Overview";
+        inspName.textContent = "studyhub-warehouse (29 Dataform files)";
+        inspMeta.textContent = "12 Bronze tables → 12 Silver views → 4 Dimensions + 4 Facts → 5 BI/SRE Marts + 2 Assertions";
+        inspLineage.innerHTML = `<span class="insp-hint">Hover or click any entity card to trace upstream/downstream lineage.</span>`;
+      }
+
+      function highlightNode(nodeId) {
+        const connectedNodes = new Set([nodeId]);
+        const connectedEdges = new Set();
+
+        edges.forEach((e) => {
+          const from = e.dataset.from;
+          const to = e.dataset.to;
+          if (from === nodeId || to === nodeId) {
+            connectedEdges.add(e);
+            connectedNodes.add(from);
+            connectedNodes.add(to);
+          }
+        });
+
+        nodes.forEach((n) => {
+          const id = n.dataset.id;
+          n.classList.toggle("selected", id === nodeId);
+          n.classList.toggle("dimmed", !connectedNodes.has(id));
+        });
+
+        edges.forEach((e) => {
+          const hit = connectedEdges.has(e);
+          e.classList.toggle("edge-active", hit);
+          e.classList.toggle("dimmed", !hit);
+        });
+
+        pulses.forEach((p) => p.classList.add("dimmed"));
+        zones.forEach((z) => z.classList.remove("dimmed"));
+
+        const nodeEl = nodes.find((n) => n.dataset.id === nodeId);
+        const layerKey = nodeEl ? nodeEl.dataset.layer : "silver";
+        const info = META[nodeId];
+        if (!info) return;
+
+        const c = LAYER_COLORS[layerKey] || LAYER_COLORS.silver;
+        inspBadge.style.background = c.bg;
+        inspBadge.style.color = c.color;
+        inspBadge.textContent = info.layer;
+        inspName.textContent = info.name;
+        inspMeta.textContent = info.meta;
+
+        const upHtml = info.up.map((u) => `<code>${u}</code>`).join(" ");
+        const downHtml = info.down.map((d) => `<code>${d}</code>`).join(" ");
+        inspLineage.innerHTML = `
+          <span><strong>Upstream:</strong> ${upHtml}</span>
+          <span><strong>Downstream:</strong> ${downHtml}</span>
+          ${pinnedNodeId ? `<button type="button" class="clear-btn" id="btn-clear-pin">Clear</button>` : ""}
+        `;
+        const cb = document.getElementById("btn-clear-pin");
+        if (cb) {
+          cb.addEventListener("click", () => {
+            pinnedNodeId = null;
+            applyViewFilter(currentView);
+          });
+        }
+      }
+
+      nodes.forEach((node) => {
+        const id = node.dataset.id;
+        node.addEventListener("mouseenter", () => {
+          if (!pinnedNodeId) highlightNode(id);
+        });
+        node.addEventListener("mouseleave", () => {
+          if (!pinnedNodeId) applyViewFilter(currentView);
+        });
+        node.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (pinnedNodeId === id) {
+            pinnedNodeId = null;
+            applyViewFilter(currentView);
+          } else {
+            pinnedNodeId = id;
+            highlightNode(id);
+          }
+        });
+      });
+
+      document.getElementById("canvas-bg").addEventListener("click", () => {
+        if (pinnedNodeId) {
+          pinnedNodeId = null;
+          applyViewFilter(currentView);
+        }
+      });
+
+      filterBtns.forEach((btn) => {
+        btn.addEventListener("click", () => applyViewFilter(btn.dataset.view));
+      });
+
+      animBtn.addEventListener("click", () => {
+        animRunning = !animRunning;
+        const flowEdges = document.querySelectorAll(".flow-edge");
+        flowEdges.forEach((el) => {
+          if (animRunning) {
+            el.classList.remove("paused");
+            el.classList.add("flowing-line");
+          } else {
+            el.classList.add("paused");
+          }
+        });
+        if (typeof svg.pauseAnimations === "function") {
+          if (animRunning) svg.unpauseAnimations();
+          else svg.pauseAnimations();
+        }
+        pulses.forEach((p) => {
+          p.style.visibility = animRunning ? "visible" : "hidden";
+        });
+        animBtn.classList.toggle("paused", !animRunning);
+        animLabel.textContent = animRunning ? "Pause Flow Animation" : "Play Flow Animation";
+      });
+    })();
+  </script>
+</body>
+</html>

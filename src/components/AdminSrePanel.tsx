@@ -88,6 +88,7 @@ export function AdminSrePanel() {
   const [loading, setLoading] = useState(true);
   const [probing, setProbing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [activeDiagram, setActiveDiagram] = useState<"architecture" | "data-modeling">("architecture");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -393,30 +394,62 @@ export function AdminSrePanel() {
         </div>
       </div>
 
-      {/* Embedded Architecture Diagram */}
+      {/* Embedded Interactive Diagrams */}
       <div className="surface-card p-5 flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold">GCP Data Engineering &amp; SRE Reference Architecture Diagram</h3>
+            <h3 className="text-sm font-bold">Interactive System Architecture &amp; Data Modeling Diagrams</h3>
             <p className="text-[11.5px] text-[var(--muted)]">
-              Sơ đồ kiến trúc tương tác (có nút Pause/Play Flow Animation) theo mẫu chuẩn Google Cloud Platform.
+              {activeDiagram === "architecture"
+                ? "Sơ đồ kiến trúc GCP & SRE tương tác (có nút Pause/Play Flow Animation)."
+                : "Sơ đồ Data Modeling chuẩn Kimball Star Schema ERD (Crow's Foot 1:N) & Medallion Lineage tương tác."}
             </p>
           </div>
-          <a
-            href="/architecture-diagram.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
-          >
-            <span>Mở toàn màn hình</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-0.5 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setActiveDiagram("architecture")}
+                className={`rounded-lg px-3 py-1.5 transition cursor-pointer ${
+                  activeDiagram === "architecture"
+                    ? "bg-[var(--surface)] text-[var(--text)] shadow-sm"
+                    : "text-[var(--muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                System &amp; SRE Architecture
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDiagram("data-modeling")}
+                className={`rounded-lg px-3 py-1.5 transition cursor-pointer ${
+                  activeDiagram === "data-modeling"
+                    ? "bg-[var(--surface)] text-[var(--text)] shadow-sm"
+                    : "text-[var(--muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                Data Modeling (Star Schema &amp; Medallion)
+              </button>
+            </div>
+            <a
+              href={activeDiagram === "architecture" ? "/architecture-diagram.html" : "/data-modeling-diagram.html"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+            >
+              <span>Mở toàn màn hình</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
         </div>
         <div className="w-full rounded-xl overflow-hidden border border-[var(--border)] bg-white">
           <iframe
-            src="/architecture-diagram.html"
-            title="Study Hub Studio GCP & SRE Architecture Diagram"
-            className="w-full h-[640px] border-0"
+            src={activeDiagram === "architecture" ? "/architecture-diagram.html" : "/data-modeling-diagram.html"}
+            title={
+              activeDiagram === "architecture"
+                ? "Study Hub Studio GCP & SRE Architecture Diagram"
+                : "Study Hub Studio Data Modeling Diagram"
+            }
+            className="w-full h-[680px] border-0"
           />
         </div>
       </div>
