@@ -109,22 +109,28 @@ body {
     background: var(--accent);
     color: var(--accent-text);
     border: 1px solid var(--accent);
-    transition: background-color 0.16s ease, border-color 0.16s ease;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
   }
   .btn-primary:hover:not(:disabled) {
     background: var(--accent-hover);
     border-color: var(--accent-hover);
+  }
+  .btn-primary:active:not(:disabled) {
+    transform: scale(0.97);
   }
 
   .btn-secondary {
     background: var(--surface);
     color: var(--text);
     border: 1px solid var(--border);
-    transition: background-color 0.16s ease, border-color 0.16s ease;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
   }
   .btn-secondary:hover:not(:disabled) {
     background: var(--surface-2);
     border-color: var(--border-strong);
+  }
+  .btn-secondary:active:not(:disabled) {
+    transform: scale(0.97);
   }
 
   .input-field {
@@ -164,4 +170,20 @@ details.clean-accordion > summary::-webkit-details-marker {
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+@keyframes navProgressSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.nav-progress-bar {
+  animation: navProgressSlide 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }

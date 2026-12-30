@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, Library, LogOut, ShieldCheck, UserCircle2 } from "lucide-react";
@@ -17,6 +18,24 @@ export function Navbar({ user, isLocalPreview, adminUsername }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { lang, t } = useLang();
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+
+  // Proactively prefetch the two primary routes for instantaneous switching
+  useEffect(() => {
+    if (pathname.startsWith("/admin")) return;
+    router.prefetch("/dashboard");
+    router.prefetch("/templates");
+  }, [pathname, router]);
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!pendingHref) return;
+    const timer = setTimeout(() => setPendingHref(null), 4000);
+    return () => clearTimeout(timer);
+  }, [pendingHref]);
 
   if (pathname.startsWith("/admin")) {
     async function handleAdminLogout() {
@@ -83,13 +102,28 @@ export function Navbar({ user, isLocalPreview, adminUsername }: NavbarProps) {
     { href: "/templates", label: t.nav.templates, icon: Library },
   ];
 
+  const effectivePath = pendingHref ?? pathname;
+  const activeIdx = navItems.findIndex(
+    (item) => effectivePath === item.href || effectivePath.startsWith(`${item.href}/`)
+  );
+  const isNavigating = Boolean(
+    pendingHref && pendingHref !== pathname && !pathname.startsWith(`${pendingHref}/`)
+  );
+
   return (
     <header
       className="sticky top-0 z-40 border-b border-[var(--border)] backdrop-blur-md"
       style={{ background: "var(--topbar-bg)" }}
     >
       <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4">
-        <Link href="/" className="inline-flex items-center gap-2 shrink-0 font-bold text-[15px] tracking-tight text-[var(--text)] order-1">
+        <Link
+          href="/"
+          prefetch={true}
+          onClick={() => {
+            if (pathname !== "/") setPendingHref("/");
+          }}
+          className="inline-flex items-center gap-2 shrink-0 font-bold text-[15px] tracking-tight text-[var(--text)] order-1"
+        >
           <img
             src="/logo.svg"
             alt=""
@@ -103,26 +137,36 @@ export function Navbar({ user, isLocalPreview, adminUsername }: NavbarProps) {
 
         <nav
           aria-label="Main navigation"
-          className="order-3 sm:order-2 w-full sm:w-auto flex sm:inline-flex items-center justify-between sm:justify-start gap-0.5 rounded-full border border-[var(--border)] p-1"
+          className="order-3 sm:order-2 w-full sm:w-auto sm:min-w-[292px] grid grid-cols-2 relative rounded-full border border-[var(--border)] p-1"
           style={{ background: "var(--surface-2)" }}
         >
-          {navItems.map((item) => {
+          {/* Smooth sliding pill indicator */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-full"
+            style={{
+              width: "calc(50% - 4px)",
+              background: "var(--surface)",
+              boxShadow: "var(--shadow-sm)",
+              opacity: activeIdx >= 0 ? 1 : 0,
+              transform: `translateX(${activeIdx === 1 ? "100%" : "0%"})`,
+              transition:
+                "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
+            }}
+          />
+          {navItems.map((item, idx) => {
             const Icon = item.icon;
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const active = activeIdx === idx;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-colors"
-                style={
-                  active
-                    ? {
-                        background: "var(--surface)",
-                        color: "var(--text)",
-                        boxShadow: "var(--shadow-sm)",
-                      }
-                    : { color: "var(--muted)" }
-                }
+                prefetch={true}
+                onClick={() => {
+                  if (pathname !== item.href) setPendingHref(item.href);
+                }}
+                className="relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-colors duration-200 active:scale-[0.97]"
+                style={{ color: active ? "var(--text)" : "var(--muted)" }}
               >
                 <Icon className="h-3.5 w-3.5 hidden sm:inline" strokeWidth={1.7} />
                 <span>{item.label}</span>
@@ -153,6 +197,19 @@ export function Navbar({ user, isLocalPreview, adminUsername }: NavbarProps) {
           <ThemeToggle />
         </div>
       </div>
+
+      {/* Subtle top progress shimmer during slow route transitions */}
+      {isNavigating && (
+        <div
+          aria-hidden="true"
+          className="absolute left-0 right-0 bottom-0 h-[2px] overflow-hidden bg-transparent pointer-events-none"
+        >
+          <span
+            className="block h-full w-1/2 nav-progress-bar"
+            style={{ background: "var(--accent)" }}
+          />
+        </div>
+      )}
     </header>
   );
 }

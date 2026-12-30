@@ -101,6 +101,7 @@ export function DashboardClient({
   const { lang, t } = useLang();
   const d = t.dashboard;
   const [hubs, setHubs] = useState<HubSummary[]>(initialHubs);
+  const [openingSlug, setOpeningSlug] = useState<string | null>(null);
   const [openCreate, setOpenCreate] = useState(false);
   const [createMode, setCreateMode] = useState<"doc" | "exam">("doc");
   const [submitting, setSubmitting] = useState(false);
@@ -374,9 +375,18 @@ export function DashboardClient({
 
   async function handleDeleteHub(hubId: string, hubTitle: string) {
     if (!window.confirm(`${d.confirmDelete} "${hubTitle}"?`)) return;
-    const res = await fetch(`/api/hubs/${hubId}`, { method: "DELETE" });
-    if (res.ok) {
-      setHubs((prev) => prev.filter((h) => h.id !== hubId));
+    const prevHubs = hubs;
+    // Instant optimistic removal
+    setHubs((prev) => prev.filter((h) => h.id !== hubId));
+    try {
+      const res = await fetch(`/api/hubs/${hubId}`, { method: "DELETE" });
+      if (!res.ok) {
+        setHubs(prevHubs);
+        setError(lang === "en" ? "Could not delete plan." : "Không thể xóa lộ trình.");
+      }
+    } catch {
+      setHubs(prevHubs);
+      setError(lang === "en" ? "Could not delete plan." : "Không thể xóa lộ trình.");
     }
   }
 
@@ -432,7 +442,11 @@ export function DashboardClient({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {hubs.map((hub) => (
-            <article key={hub.id} className="surface-card p-5 flex flex-col gap-3">
+            <article
+              key={hub.id}
+              onMouseEnter={() => router.prefetch(`/hubs/${hub.slug}`)}
+              className="surface-card p-5 flex flex-col gap-3 hover:border-[var(--accent)]/40 transition-colors"
+            >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-[var(--surface-2)] text-[var(--muted)]">
@@ -461,7 +475,16 @@ export function DashboardClient({
               </div>
 
               <div>
-                <h2 className="text-lg font-bold tracking-tight leading-snug">{hub.title}</h2>
+                <h2 className="text-lg font-bold tracking-tight leading-snug">
+                  <Link
+                    href={`/hubs/${hub.slug}`}
+                    prefetch={true}
+                    onClick={() => setOpeningSlug(hub.slug)}
+                    className="hover:text-[var(--accent)] transition-colors"
+                  >
+                    {hub.title}
+                  </Link>
+                </h2>
                 {hub.description && (
                   <p className="text-[13px] text-[var(--muted)] mt-1 line-clamp-2">{hub.description}</p>
                 )}
@@ -482,16 +505,24 @@ export function DashboardClient({
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs text-[var(--muted)]">
+              <div className="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
                 <span className="tabular">
                   {hub.examCount} {d.goalsSuffix} ({hub.passedExams} {d.passedLabel})
                   {hub.quizCount > 0 ? ` · ${hub.quizCount} ${d.quizBanksLabel}` : ""}
                 </span>
                 <Link
                   href={`/hubs/${hub.slug}`}
-                  className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
+                  prefetch={true}
+                  onClick={() => setOpeningSlug(hub.slug)}
+                  className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold shrink-0"
                 >
-                  <span>{d.openPlan}</span>
+                  <span>
+                    {openingSlug === hub.slug
+                      ? lang === "en"
+                        ? "Opening..."
+                        : "Đang mở..."
+                      : d.openPlan}
+                  </span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>

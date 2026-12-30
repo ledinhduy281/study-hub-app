@@ -287,29 +287,69 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
 
   async function togglePublic() {
     if (!canEdit) return;
-    const res = await fetch(`/api/hubs/${hub.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isPublic: !hub.isPublic }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setHub(data.hub);
+    const prevVal = hub.isPublic;
+    const nextVal = !prevVal;
+    // Instant optimistic update
+    setHub((prev) => ({ ...prev, isPublic: nextVal }));
+    try {
+      const res = await fetch(`/api/hubs/${hub.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPublic: nextVal }),
+      });
+      if (!res.ok) throw new Error("Update failed");
+      showToast(
+        "success",
+        nextVal
+          ? lang === "en"
+            ? "Plan is now public."
+            : "Đã chuyển sang công khai."
+          : lang === "en"
+            ? "Plan is now private."
+            : "Đã chuyển sang riêng tư.",
+        false
+      );
+    } catch {
+      setHub((prev) => ({ ...prev, isPublic: prevVal }));
+      showToast(
+        "error",
+        lang === "en" ? "Could not update visibility." : "Không thể đổi chế độ hiển thị.",
+        false
+      );
     }
   }
 
   async function updateExamResult(examId: string, result: string) {
     if (!canEdit) return;
-    const res = await fetch(`/api/hubs/${hub.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        examUpdate: { examId, result: result === "pass" || result === "fail" ? result : null },
-      }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setHub(data.hub);
+    const nextResult = result === "pass" || result === "fail" ? result : null;
+    const prevResult = hub.exams.find((e) => e.id === examId)?.result ?? null;
+    // Instant optimistic update
+    setHub((prev) => ({
+      ...prev,
+      exams: prev.exams.map((ex) => (ex.id === examId ? { ...ex, result: nextResult } : ex)),
+    }));
+    try {
+      const res = await fetch(`/api/hubs/${hub.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ examUpdate: { examId, result: nextResult } }),
+      });
+      if (!res.ok) throw new Error("Update failed");
+      showToast(
+        "success",
+        lang === "en" ? "Goal status updated." : "Đã cập nhật trạng thái mục tiêu.",
+        false
+      );
+    } catch {
+      setHub((prev) => ({
+        ...prev,
+        exams: prev.exams.map((ex) => (ex.id === examId ? { ...ex, result: prevResult } : ex)),
+      }));
+      showToast(
+        "error",
+        lang === "en" ? "Could not update status." : "Không thể lưu trạng thái mục tiêu.",
+        false
+      );
     }
   }
 
@@ -568,40 +608,53 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
         </div>
       </div>
 
-      {/* Tabs */}
-      <div
-        role="tablist"
-        aria-label="Workspace tabs"
-        className="inline-flex w-full sm:w-auto items-center justify-between sm:justify-start gap-0.5 rounded-full border border-[var(--border)] p-1 bg-[var(--surface-2)]"
-      >
-        {[
-          { id: "overview", label: h.tabOverview, icon: LayoutGrid },
-          { id: "schedule", label: h.tabSchedule, icon: CalendarClock },
-          { id: "curriculum", label: h.tabCurriculum, icon: BookOpen },
-          { id: "quiz", label: `${h.tabQuiz} (${hub.quizzes.length})`, icon: ClipboardCheck },
-        ].map((t) => {
-          const Icon = t.icon;
-          const active = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(t.id as typeof tab)}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-full px-2 sm:px-4 py-1.5 text-[11.5px] sm:text-xs font-semibold whitespace-nowrap cursor-pointer"
-              style={
-                active
-                  ? { background: "var(--surface)", color: "var(--text)", boxShadow: "var(--shadow-sm)" }
-                  : { color: "var(--muted)" }
-              }
-            >
-              <Icon className="h-3.5 w-3.5 hidden sm:inline" />
-              <span>{t.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Tabs with smooth sliding pill */}
+      {(() => {
+        const wsTabs = [
+          { id: "overview" as const, label: h.tabOverview, icon: LayoutGrid },
+          { id: "schedule" as const, label: h.tabSchedule, icon: CalendarClock },
+          { id: "curriculum" as const, label: h.tabCurriculum, icon: BookOpen },
+          { id: "quiz" as const, label: `${h.tabQuiz} (${hub.quizzes.length})`, icon: ClipboardCheck },
+        ];
+        const wsIdx = Math.max(0, wsTabs.findIndex((item) => item.id === tab));
+        return (
+          <div
+            role="tablist"
+            aria-label="Workspace tabs"
+            className="grid grid-cols-4 relative w-full sm:w-auto sm:min-w-[480px] rounded-full border border-[var(--border)] p-1 bg-[var(--surface-2)]"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-full"
+              style={{
+                width: "calc(25% - 2px)",
+                background: "var(--surface)",
+                boxShadow: "var(--shadow-sm)",
+                transform: `translateX(${wsIdx * 100}%)`,
+                transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+              }}
+            />
+            {wsTabs.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(item.id)}
+                  className="relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors duration-200 active:scale-[0.97]"
+                  style={{ color: active ? "var(--text)" : "var(--muted)" }}
+                >
+                  <Icon className="h-3.5 w-3.5 hidden sm:inline" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {/* TAB 1: OVERVIEW */}
       {tab === "overview" && (

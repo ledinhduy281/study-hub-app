@@ -57,7 +57,15 @@ export default async function PublicProfilePage({
                     {hub.progressPct}% · {hub.totalHours}h
                   </span>
                 </div>
-                <h3 className="text-lg font-bold tracking-tight">{hub.title}</h3>
+                <h3 className="text-lg font-bold tracking-tight">
+                  <Link
+                    href={`/hubs/${hub.slug}`}
+                    prefetch={true}
+                    className="hover:text-[var(--accent)] transition-colors"
+                  >
+                    {hub.title}
+                  </Link>
+                </h3>
                 <p className="text-[13px] text-[var(--muted)]">{hub.description}</p>
 
                 <div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--border)]">
@@ -88,7 +96,11 @@ export default async function PublicProfilePage({
                 </div>
 
                 <div className="pt-3 border-t border-[var(--border)] flex flex-wrap items-center gap-2">
-                  <Link href={`/hubs/${hub.slug}`} className="btn-secondary rounded-xl px-3.5 py-2 text-xs font-semibold">
+                  <Link
+                    href={`/hubs/${hub.slug}`}
+                    prefetch={true}
+                    className="btn-primary rounded-xl px-3.5 py-2 text-xs font-semibold"
+                  >
                     {p.viewDetails}
                   </Link>
                   <CloneHubButton hubId={hub.id} isLoggedIn={Boolean(viewer)} />

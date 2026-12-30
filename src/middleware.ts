@@ -18,6 +18,17 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Fast short-circuit: skip remote Supabase auth call when no sb- session cookie exists
+  const hasSupabaseCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
+  if (!hasSupabaseCookie) {
+    if (path.startsWith("/dashboard")) {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("next", path);
+      return NextResponse.redirect(loginUrl);
+    }
+    return NextResponse.next();
+  }
+
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

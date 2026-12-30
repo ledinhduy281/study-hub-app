@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -7,7 +8,7 @@ import type { Profile } from "@/types/domain";
 export const LOCAL_AUTH_COOKIE = "sh_local_user";
 export const DEFAULT_LOCAL_EMAIL = "duy@studyhub.local";
 
-export async function getCurrentUser(): Promise<Profile | null> {
+export const getCurrentUser = cache(async (): Promise<Profile | null> => {
   if (isSupabaseConfigured()) {
     try {
       const supabase = await createSupabaseServerClient();
@@ -27,7 +28,7 @@ export async function getCurrentUser(): Promise<Profile | null> {
   if (cookieVal === "__logged_out__") return null;
   const email = cookieVal || DEFAULT_LOCAL_EMAIL;
   return await getProfileByEmail(email);
-}
+});
 
 export class AuthError extends Error {
   status: 401 | 403;
