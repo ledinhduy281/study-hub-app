@@ -5,55 +5,203 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Study Hub Studio — GCP Data Engineering &amp; SRE Reference Architecture</title>
   <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --gcp-blue: #1a73e8;
+      --gcp-green: #137333;
+      --gcp-red: #c5221f;
+      --gcp-amber: #b06000;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
     }
+
     html,
     body {
       width: 100%;
       height: 100dvh;
       overflow: hidden;
-      background: #f8f9fa;
+      background: var(--bg);
+      color: var(--text);
       font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
+
     body {
       display: flex;
-      justify-content: center;
+      flex-direction: column;
       align-items: center;
-      padding: 10px;
+      padding: 8px 12px;
     }
-    .diagram-canvas {
-      position: relative;
-      width: min(100%, calc((100dvh - 20px) * 1560 / 1164));
-      aspect-ratio: 1560 / 1164;
-      background: #f8f9fa;
-      border: 1px solid #e0e0e0;
+
+    .app-shell {
+      width: 100%;
+      max-width: 1620px;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Top Interactive Toolbar */
+    .toolbar {
+      flex-shrink: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: #e8f0fe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-text p {
+      font-size: 11.2px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-group {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid #e2e8f0;
+      gap: 2px;
+    }
+
+    .filter-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .filter-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.7);
+    }
+
+    .filter-btn.active {
+      background: #ffffff;
+      color: var(--gcp-blue);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+    }
+
+    .anim-toggle-btn {
+      border: 1px solid var(--gcp-blue);
+      background: #e8f0fe;
+      color: var(--gcp-blue);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
       border-radius: 8px;
-      overflow: hidden;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.16s ease;
+      white-space: nowrap;
     }
+
+    .anim-toggle-btn:hover {
+      background: #d2e3fc;
+    }
+
+    .anim-toggle-btn.paused {
+      border-color: #94a3b8;
+      background: #ffffff;
+      color: #475569;
+    }
+
+    .anim-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gcp-blue);
+      display: inline-block;
+    }
+
+    .anim-toggle-btn.paused .anim-dot {
+      background: #94a3b8;
+    }
+
+    /* SVG Canvas Frame */
+    .diagram-canvas {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      background: #f8f9fa;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
     #gcp-arch-svg {
       display: block;
       width: 100%;
       height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      user-select: none;
     }
-    .anim-toggle-btn {
-      position: absolute;
-      top: 1.2%;
-      right: 2.3%;
-      background: #ffffff;
-      border: 1px solid #dadce0;
-      color: #1a73e8;
-      font-family: inherit;
-      font-size: clamp(10px, 0.9vw, 13px);
-      font-weight: 500;
-      padding: 0.45% 1%;
-      border-radius: 4px;
-      cursor: pointer;
-      box-shadow: 0 1px 2px rgba(60, 64, 67, 0.1);
-      transition: background 0.15s ease, border-color 0.15s ease;
-    }
+
+    /* Embed Mode (?embed=1) */
     html.embed-mode,
     body.embed-mode {
       height: auto;
@@ -62,485 +210,1112 @@
       background: #f8f9fa;
       display: block;
     }
-    body.embed-mode .diagram-canvas {
-      width: 100%;
+
+    body.embed-mode .app-shell {
+      height: auto;
       max-width: 100%;
-      aspect-ratio: 1560 / 1164;
-      border: none;
-      border-radius: 0;
+      gap: 8px;
+      padding: 8px;
     }
-    .anim-toggle-btn:hover {
-      background: #f1f3f4;
-      border-color: #1a73e8;
+
+    body.embed-mode .diagram-canvas {
+      flex: none;
+      display: block;
     }
-    .anim-toggle-btn.active {
-      background: #e8f0fe;
-      border-color: #1a73e8;
+
+    body.embed-mode #gcp-arch-svg {
+      width: 100%;
+      height: auto;
+      max-height: none;
     }
+
+    /* Animations & Interactive States */
     @keyframes dashFlow {
       to {
         stroke-dashoffset: -40;
       }
     }
+
     .flowing-line {
       stroke-dasharray: 8, 6 !important;
       stroke-width: 2.3px !important;
       animation: dashFlow 0.9s linear infinite;
     }
+
+    .arch-node {
+      cursor: pointer;
+      transition: opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    .arch-node:hover rect.node-rect {
+      stroke-width: 2.2px;
+    }
+
+    .arch-node.selected rect.node-rect {
+      stroke-width: 2.6px;
+      filter: url(#selected-glow);
+    }
+
+    .arch-edge {
+      transition: opacity 0.2s ease;
+    }
+
+    .arch-edge.edge-active path {
+      stroke-width: 2.8px !important;
+    }
+
+    .arch-edge.edge-active text {
+      font-weight: 700 !important;
+    }
+
+    .dimmed {
+      opacity: 0.14 !important;
+    }
+
+    /* Bottom Inspector Bar */
+    .inspector {
+      flex-shrink: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .inspector-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .insp-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: #e2e8f0;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    .insp-name {
+      font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      font-size: 12.2px;
+      color: var(--text);
+    }
+
+    .insp-meta {
+      color: var(--muted);
+      font-size: 11.8px;
+    }
+
+    .insp-lineage {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+
+    .insp-lineage strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .insp-pill {
+      font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      font-size: 10.8px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      padding: 1.5px 6px;
+      border-radius: 5px;
+      color: #0f172a;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .insp-pill:hover {
+      background: #e8f0fe;
+      border-color: #1a73e8;
+      color: #1a73e8;
+    }
+
+    .insp-pill-static {
+      font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      font-size: 10.8px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      padding: 1.5px 6px;
+      border-radius: 5px;
+      color: #475569;
+    }
+
+    .insp-hint {
+      font-size: 11.5px;
+      color: #64748b;
+      font-style: italic;
+    }
+
+    .clear-btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .clear-btn:hover {
+      background: #f1f5f9;
+    }
   </style>
 </head>
 <body>
-  <div class="diagram-canvas">
-    <button class="anim-toggle-btn active" id="btn-toggle-anim">Pause Flow Animation</button>
-    <svg id="gcp-arch-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 1164" preserveAspectRatio="xMidYMid meet" width="100%" height="100%">
-      <defs>
-        <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4285f4" />
-        </marker>
-        <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#ea4335" />
-        </marker>
-        <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#188038" />
-        </marker>
-        <filter id="box-shadow" x="-5%" y="-5%" width="110%" height="115%">
-          <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.12" />
-        </filter>
+  <div class="app-shell">
+    <!-- Top Interactive Toolbar -->
+    <header class="toolbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="18" viewBox="0 0 32 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M11,2 L22,2 L25,7 L14,7 L11,12 L8,7 Z" fill="#ea4335" />
+            <path d="M25,7 L28,12 L22,22 L16,22 L22,12 Z" fill="#4285f4" />
+            <path d="M8,7 L14,17 L22,17 L19,22 L11,22 L5,12 Z" fill="#fbbc05" />
+            <circle cx="16.5" cy="12" r="4" fill="#e8f0fe" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Study Hub Studio — GCP &amp; SRE Reference Architecture</h1>
+          <p>Project <code>erudite-skill-273102</code> · <code>us-central1</code> · Medallion / Dataform · Isolated Admin API · Trial Cutoff <code>2027-01-26</code></p>
+        </div>
+      </div>
 
-        <!-- Reusable Blue GCP Hexagon Base -->
-        <g id="gcp-hex">
-          <polygon points="22,0 40,10.5 40,31.5 22,42 4,31.5 4,10.5" fill="#4285f4" />
-          <polygon points="22,0 40,10.5 40,31.5 22,42" fill="#3367d6" opacity="0.35" />
+      <div class="controls">
+        <div class="filter-group" role="tablist" aria-label="Architecture flow filter">
+          <button type="button" class="filter-btn active" data-flow="all">Full Architecture</button>
+          <button type="button" class="filter-btn" data-flow="elt">ELT Pipeline</button>
+          <button type="button" class="filter-btn" data-flow="admin">Admin &amp; SQL</button>
+          <button type="button" class="filter-btn" data-flow="sre">SRE &amp; FinOps</button>
+        </div>
+        <button type="button" class="anim-toggle-btn" id="btn-toggle-anim">
+          <span class="anim-dot"></span>
+          <span id="anim-label">Pause Flow Animation</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- SVG Canvas -->
+    <div class="diagram-canvas">
+      <svg id="gcp-arch-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 48 1560 1104" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4285f4" />
+          </marker>
+          <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#ea4335" />
+          </marker>
+          <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#188038" />
+          </marker>
+          <filter id="box-shadow" x="-5%" y="-5%" width="110%" height="115%">
+            <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.12" />
+          </filter>
+          <filter id="selected-glow" x="-12%" y="-12%" width="124%" height="124%">
+            <feDropShadow dx="0" dy="0" stdDeviation="4.5" flood-color="#1a73e8" flood-opacity="0.45" />
+          </filter>
+
+          <!-- Reusable Blue GCP Hexagon Base -->
+          <g id="gcp-hex">
+            <polygon points="22,0 40,10.5 40,31.5 22,42 4,31.5 4,10.5" fill="#4285f4" />
+            <polygon points="22,0 40,10.5 40,31.5 22,42" fill="#3367d6" opacity="0.35" />
+          </g>
+
+          <!-- Reusable Green SRE Hexagon Base -->
+          <g id="gcp-hex-green">
+            <polygon points="22,0 40,10.5 40,31.5 22,42 4,31.5 4,10.5" fill="#1e8e3e" />
+            <polygon points="22,0 40,10.5 40,31.5 22,42" fill="#137333" opacity="0.35" />
+          </g>
+
+          <!-- Icon: Cloud Run / App -->
+          <g id="icon-cloudrun">
+            <use href="#gcp-hex" />
+            <polygon points="15,12 22,12 28,21 22,30 15,30 21,21" fill="#ffffff" />
+            <polygon points="24,12 29,12 34,21 29,30 24,30 29,21" fill="#d2e3fc" />
+          </g>
+
+          <!-- Icon: Scheduler -->
+          <g id="icon-scheduler">
+            <use href="#gcp-hex" />
+            <circle cx="22" cy="21" r="8.5" fill="none" stroke="#ffffff" stroke-width="2.1" />
+            <polyline points="22,15.5 22,21.5 26,24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+
+          <!-- Icon: Cloud Storage -->
+          <g id="icon-gcs">
+            <use href="#gcp-hex" />
+            <rect x="12" y="13" width="20" height="6.5" rx="1.5" fill="#ffffff" />
+            <rect x="12" y="22.5" width="20" height="6.5" rx="1.5" fill="#ffffff" />
+            <circle cx="16" cy="16.2" r="1.3" fill="#4285f4" />
+            <circle cx="16" cy="25.7" r="1.3" fill="#4285f4" />
+          </g>
+
+          <!-- Icon: Dataform -->
+          <g id="icon-dataform">
+            <use href="#gcp-hex" />
+            <circle cx="15" cy="14" r="3" fill="#ffffff" />
+            <circle cx="15" cy="28" r="3" fill="#ffffff" />
+            <circle cx="29" cy="21" r="3.4" fill="#ffffff" />
+            <line x1="17.8" y1="15.4" x2="26" y2="19.6" stroke="#ffffff" stroke-width="1.8" />
+            <line x1="17.8" y1="26.6" x2="26" y2="22.4" stroke="#ffffff" stroke-width="1.8" />
+          </g>
+
+          <!-- Icon: BigQuery -->
+          <g id="icon-bigquery">
+            <use href="#gcp-hex" />
+            <circle cx="21" cy="20" r="7.5" fill="none" stroke="#ffffff" stroke-width="2.2" />
+            <rect x="17" y="19" width="2" height="4" fill="#ffffff" />
+            <rect x="20" y="16" width="2" height="7" fill="#ffffff" />
+            <rect x="23" y="17.5" width="2" height="5.5" fill="#ffffff" />
+            <line x1="26.5" y1="25.5" x2="31.5" y2="30.5" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" />
+          </g>
+
+          <!-- Icon: Database (Supabase) -->
+          <g id="icon-db">
+            <use href="#gcp-hex" />
+            <ellipse cx="22" cy="14" rx="8" ry="3.2" fill="#ffffff" />
+            <path d="M14,17.5 C14,19.5 30,19.5 30,17.5 L30,22 C30,24 14,24 14,22 Z" fill="#ffffff" />
+            <path d="M14,24.5 C14,26.5 30,26.5 30,24.5 L30,28.5 C30,30.5 14,30.5 14,28.5 Z" fill="#ffffff" />
+          </g>
+
+          <!-- Icon: SRE Pulse -->
+          <g id="icon-sre">
+            <use href="#gcp-hex-green" />
+            <polyline points="10,23 16,23 19,14 24,29 27,20 34,20" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+        </defs>
+
+        <!-- Canvas Background (click resets selection) -->
+        <rect id="canvas-bg" x="0" y="48" width="1560" height="1104" fill="#f8f9fa" />
+
+        <!-- ZONE 1: APP & OPERATIONAL SOURCE ZONE (LEFT LAVENDER) -->
+        <rect x="36" y="64" width="254" height="836" fill="#ebe6f4" stroke="#ffffff" stroke-width="2.5" pointer-events="none" />
+        <text x="52" y="92" font-family="Roboto, sans-serif" font-size="14" font-weight="700" fill="#3c4043" pointer-events="none">App &amp; Operational Source Zone</text>
+
+        <!-- Box 1A: Vercel Next.js App -->
+        <rect x="54" y="112" width="218" height="360" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" pointer-events="none" />
+        <text x="68" y="138" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043" pointer-events="none">Vercel Hobby · Next.js 15</text>
+
+        <g class="arch-node" data-id="app_planner" data-zone="vercel" data-flows="elt" transform="translate(70, 162)">
+          <rect class="node-rect" width="186" height="58" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="93" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">Study Planner &amp; Templates</text>
+          <text x="93" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">8 Categories · VI / EN · GOAL Mode</text>
+          <text x="93" y="52" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">study-hub-app-by-ktane.vercel.app</text>
         </g>
 
-        <!-- Reusable Green SRE Hexagon Base -->
-        <g id="gcp-hex-green">
-          <polygon points="22,0 40,10.5 40,31.5 22,42 4,31.5 4,10.5" fill="#1e8e3e" />
-          <polygon points="22,0 40,10.5 40,31.5 22,42" fill="#137333" opacity="0.35" />
+        <g class="arch-node" data-id="doc_parser" data-zone="vercel" data-flows="elt" transform="translate(70, 238)">
+          <rect class="node-rect" width="186" height="54" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="93" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">Document Parser ($0 JS)</text>
+          <text x="93" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">unpdf · mammoth · TOC Regex</text>
         </g>
 
-        <!-- Icon: Cloud Run / App -->
-        <g id="icon-cloudrun">
-          <use href="#gcp-hex" />
-          <polygon points="15,12 22,12 28,21 22,30 15,30 21,21" fill="#ffffff" />
-          <polygon points="24,12 29,12 34,21 29,30 24,30 29,21" fill="#d2e3fc" />
+        <g class="arch-node" data-id="health_sli" data-zone="vercel" data-flows="elt,sre" transform="translate(70, 310)">
+          <rect class="node-rect" width="186" height="54" fill="#ffffff" stroke="#188038" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="93" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#137333">/api/health &amp; SLI Emitter</text>
+          <text x="93" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Latency · Status · app_events</text>
+        </g>
+        <use href="#icon-cloudrun" x="66" y="416" pointer-events="none" />
+
+        <!-- Box 1B: Supabase Postgres & Auth -->
+        <rect x="54" y="500" width="218" height="378" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" pointer-events="none" />
+        <text x="68" y="526" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043" pointer-events="none">Supabase (ap-southeast-1)</text>
+
+        <g class="arch-node" data-id="oltp_tables" data-zone="supabase" data-flows="elt" transform="translate(70, 552)">
+          <rect class="node-rect" width="186" height="58" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="93" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">10 OLTP Tables (RLS)</text>
+          <text x="93" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">profiles · hubs · exams · tasks</text>
+          <text x="93" y="52" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">templates · quizzes · audit_logs</text>
         </g>
 
-        <!-- Icon: Scheduler -->
-        <g id="icon-scheduler">
-          <use href="#gcp-hex" />
-          <circle cx="22" cy="21" r="8.5" fill="none" stroke="#ffffff" stroke-width="2.1" />
-          <polyline points="22,15.5 22,21.5 26,24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+        <g class="arch-node" data-id="telemetry_tables" data-zone="supabase" data-flows="elt,sre" transform="translate(70, 628)">
+          <rect class="node-rect" width="186" height="54" fill="#ffffff" stroke="#188038" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="93" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#137333">Telemetry &amp; SRE Tables</text>
+          <text x="93" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">app_events · sre_http_metrics</text>
         </g>
 
-        <!-- Icon: Cloud Storage -->
-        <g id="icon-gcs">
-          <use href="#gcp-hex" />
-          <rect x="12" y="13" width="20" height="6.5" rx="1.5" fill="#ffffff" />
-          <rect x="12" y="22.5" width="20" height="6.5" rx="1.5" fill="#ffffff" />
-          <circle cx="16" cy="16.2" r="1.3" fill="#4285f4" />
-          <circle cx="16" cy="25.7" r="1.3" fill="#4285f4" />
+        <g class="arch-node" data-id="app_auth_rpc" data-zone="supabase" data-flows="elt,admin" transform="translate(70, 700)">
+          <rect class="node-rect" width="186" height="58" fill="#ffffff" stroke="#f29900" stroke-width="1.4" stroke-dasharray="4,2" filter="url(#box-shadow)" />
+          <text x="93" y="22" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">app_auth + Admin RPCs</text>
+          <text x="93" y="38" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#b06000">bcrypt hash · SECURITY DEFINER</text>
+          <text x="93" y="51" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">Google OAuth + Email (Main App)</text>
+        </g>
+        <use href="#icon-db" x="66" y="822" pointer-events="none" />
+
+        <!-- ZONE 2A: SCHEDULED ELT PIPELINE (TOP-MIDDLE LAVENDER) -->
+        <rect x="316" y="64" width="760" height="412" fill="#ebe6f4" stroke="#ffffff" stroke-width="2.5" pointer-events="none" />
+        <text x="334" y="92" font-family="Roboto, sans-serif" font-size="14" font-weight="700" fill="#3c4043" pointer-events="none">Scheduled ELT Pipeline — Bronze Ingestion (Cloud Scheduler + Cloud Run Job + GCS)</text>
+
+        <!-- Cloud Scheduler + Cloud Run Job -->
+        <rect x="336" y="112" width="280" height="344" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" pointer-events="none" />
+        <text x="350" y="138" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043" pointer-events="none">Scheduler &amp; Extract Job</text>
+
+        <g class="arch-node" data-id="elt_schedule" data-zone="elt" data-flows="elt" transform="translate(356, 165)">
+          <rect class="node-rect" width="240" height="58" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="120" y="24" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">studyhub-elt-schedule</text>
+          <text x="120" y="42" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11" fill="#5f6368">Cron: 0 */6 * * * (ICT) · OAuth SA</text>
         </g>
 
-        <!-- Icon: Dataform -->
-        <g id="icon-dataform">
-          <use href="#gcp-hex" />
-          <circle cx="15" cy="14" r="3" fill="#ffffff" />
-          <circle cx="15" cy="28" r="3" fill="#ffffff" />
-          <circle cx="29" cy="21" r="3.4" fill="#ffffff" />
-          <line x1="17.8" y1="15.4" x2="26" y2="19.6" stroke="#ffffff" stroke-width="1.8" />
-          <line x1="17.8" y1="26.6" x2="26" y2="22.4" stroke="#ffffff" stroke-width="1.8" />
+        <g class="arch-node" data-id="elt_ingest" data-zone="elt" data-flows="elt" transform="translate(356, 255)">
+          <rect class="node-rect" width="240" height="62" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="120" y="24" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">studyhub-elt-ingest (Run Job)</text>
+          <text x="120" y="41" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">admin_warehouse_export (12 tables)</text>
+          <text x="120" y="54" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">Strict Typed Schema · _ingested_at</text>
+        </g>
+        <use href="#icon-scheduler" x="350" y="400" pointer-events="none" />
+
+        <!-- Vertical Dashed Bar 1: Kill Switch Gate -->
+        <g class="arch-node" data-id="gate_kill_switch" data-zone="elt" data-flows="elt,sre" data-gate="true">
+          <rect class="node-rect" x="646" y="148" width="44" height="250" fill="#ffffff" fill-opacity="0.9" stroke="#d93025" stroke-width="1.2" stroke-dasharray="3,3" />
+          <text x="673" y="273" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" fill="#c5221f" transform="rotate(-90 673 273)">Kill Switch &le; 2027-01-26</text>
         </g>
 
-        <!-- Icon: BigQuery -->
-        <g id="icon-bigquery">
-          <use href="#gcp-hex" />
-          <circle cx="21" cy="20" r="7.5" fill="none" stroke="#ffffff" stroke-width="2.2" />
-          <rect x="17" y="19" width="2" height="4" fill="#ffffff" />
-          <rect x="20" y="16" width="2" height="7" fill="#ffffff" />
-          <rect x="23" y="17.5" width="2" height="5.5" fill="#ffffff" />
-          <line x1="26.5" y1="25.5" x2="31.5" y2="30.5" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" />
+        <!-- GCS Data Lake -->
+        <rect x="720" y="112" width="266" height="344" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" pointer-events="none" />
+        <text x="734" y="138" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043" pointer-events="none">Cloud Storage (Data Lake)</text>
+
+        <g class="arch-node" data-id="gcs_lake" data-zone="elt" data-flows="elt" transform="translate(740, 165)">
+          <rect class="node-rect" width="226" height="66" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="113" y="22" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11" font-weight="600" fill="#202124">studyhub-lake-erudite-skill-273102</text>
+          <text x="113" y="39" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.2" fill="#5f6368">snapshots/dt=YYYY-MM-DD/&lt;run&gt;/</text>
+          <text x="113" y="54" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">NDJSON · Uniform Access · us-central1</text>
         </g>
 
-        <!-- Icon: Database (Supabase) -->
-        <g id="icon-db">
-          <use href="#gcp-hex" />
-          <ellipse cx="22" cy="14" rx="8" ry="3.2" fill="#ffffff" />
-          <path d="M14,17.5 C14,19.5 30,19.5 30,17.5 L30,22 C30,24 14,24 14,22 Z" fill="#ffffff" />
-          <path d="M14,24.5 C14,26.5 30,26.5 30,24.5 L30,28.5 C30,30.5 14,30.5 14,28.5 Z" fill="#ffffff" />
+        <g class="arch-node" data-id="gcs_lifecycle" data-zone="elt" data-flows="elt,sre" transform="translate(740, 255)">
+          <rect class="node-rect" width="226" height="58" fill="#ffffff" stroke="#188038" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="113" y="24" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#137333">FinOps Lifecycle Rule</text>
+          <text x="113" y="41" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Auto-delete snapshots after 30 days</text>
+        </g>
+        <use href="#icon-gcs" x="734" y="400" pointer-events="none" />
+
+        <!-- Vertical Dashed Bar 2: BQ Load Quota -->
+        <g class="arch-node" data-id="gate_bq_load" data-zone="elt" data-flows="elt" data-gate="true">
+          <rect class="node-rect" x="1012" y="148" width="44" height="250" fill="#ffffff" fill-opacity="0.9" stroke="#9aa0a6" stroke-width="1.2" stroke-dasharray="3,3" />
+          <text x="1039" y="273" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" fill="#5f6368" transform="rotate(-90 1039 273)">BQ Load (WRITE_TRUNCATE)</text>
         </g>
 
-        <!-- Icon: SRE Pulse -->
-        <g id="icon-sre">
-          <use href="#gcp-hex-green" />
-          <polyline points="10,23 16,23 19,14 24,29 27,20 34,20" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        <!-- ZONE 2B: DATAFORM MEDALLION & ADMIN API (BOTTOM-MIDDLE LAVENDER) -->
+        <rect x="316" y="498" width="760" height="402" fill="#ebe6f4" stroke="#ffffff" stroke-width="2.5" pointer-events="none" />
+        <text x="334" y="526" font-family="Roboto, sans-serif" font-size="14" font-weight="700" fill="#3c4043" pointer-events="none">Dataform Medallion ELT &amp; Isolated Admin Backend API (us-central1)</text>
+
+        <!-- Dataform Box -->
+        <rect x="336" y="544" width="280" height="334" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" pointer-events="none" />
+        <text x="350" y="570" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043" pointer-events="none">GCP Dataform (SQLX)</text>
+
+        <g class="arch-node" data-id="dataform_warehouse" data-zone="transform" data-flows="elt" transform="translate(356, 595)">
+          <rect class="node-rect" width="240" height="60" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="120" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">studyhub-warehouse</text>
+          <text x="120" y="39" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">12 Silver Views (studyhub_staging)</text>
+          <text x="120" y="52" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">TRIM · SAFE_CAST · SAFE.PARSE_JSON</text>
         </g>
-      </defs>
 
-      <!-- Canvas Background -->
-      <rect x="0" y="0" width="1560" height="1164" fill="#f8f9fa" />
+        <g class="arch-node" data-id="dataform_asserts" data-zone="transform" data-flows="elt,sre" transform="translate(356, 680)">
+          <rect class="node-rect" width="240" height="58" fill="#ffffff" stroke="#188038" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="120" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#137333">QUALIFY Dedup &amp; Assertions</text>
+          <text x="120" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Unique PK · Bounds (0..100%) · &ge; 0h</text>
+        </g>
+        <use href="#icon-dataform" x="350" y="822" pointer-events="none" />
 
-      <!-- TOP HEADER -->
-      <g transform="translate(36, 24)">
-        <path d="M14,3 L24,3 L26.5,7.5 L16.5,7.5 L14,12 L11.5,7.5 Z" fill="#ea4335" />
-        <path d="M26.5,7.5 L29,12 L24,21 L19,21 L24,12 Z" fill="#4285f4" />
-        <path d="M11.5,7.5 L16.5,16.5 L24,16.5 L21.5,21 L14,21 L9,12 Z" fill="#fbbc05" />
-        <circle cx="19" cy="12" r="3.6" fill="#ffffff" />
-        <text x="38" y="17" font-family="Roboto, -apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="500" fill="#5f6368">Study Hub Studio</text>
-        <text x="195" y="17" font-family="Roboto, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="400" fill="#80868b">— GCP Data Warehouse (Medallion / Dataform), Isolated Admin API &amp; SRE Architecture (project: erudite-skill-273102 · cutoff: 2027-01-26)</text>
-      </g>
+        <!-- Vertical Dashed Bar 3: Auth & SQL Guard -->
+        <g class="arch-node" data-id="gate_sql_guard" data-zone="transform" data-flows="admin" data-gate="true">
+          <rect class="node-rect" x="646" y="576" width="44" height="240" fill="#ffffff" fill-opacity="0.9" stroke="#9aa0a6" stroke-width="1.2" stroke-dasharray="3,3" />
+          <text x="673" y="696" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" fill="#5f6368" transform="rotate(-90 673 696)">SQL Guard (500 MB Cap)</text>
+        </g>
 
-      <!-- ZONE 1: APP & OPERATIONAL SOURCE ZONE (LEFT LAVENDER) -->
-      <rect x="36" y="64" width="254" height="836" fill="#ebe6f4" stroke="#ffffff" stroke-width="2.5" />
-      <text x="52" y="92" font-family="Roboto, sans-serif" font-size="14" font-weight="700" fill="#3c4043">App &amp; Operational Source Zone</text>
+        <!-- Cloud Run Admin API -->
+        <rect x="720" y="544" width="266" height="334" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" pointer-events="none" />
+        <text x="734" y="570" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043" pointer-events="none">Cloud Run · Admin API</text>
 
-      <!-- Box 1A: Vercel Next.js App -->
-      <rect x="54" y="112" width="218" height="360" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" />
-      <text x="68" y="138" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043">Vercel Hobby · Next.js 15</text>
+        <g class="arch-node" data-id="admin_api" data-zone="transform" data-flows="admin" transform="translate(740, 595)">
+          <rect class="node-rect" width="226" height="60" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="113" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">studyhub-admin-api</text>
+          <text x="113" y="39" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">FastAPI · min-instances=0 ($0 idle)</text>
+          <text x="113" y="52" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">/v1/dashboard · /v1/sql · /v1/kill-switch</text>
+        </g>
 
-      <g transform="translate(70, 162)">
-        <rect width="186" height="58" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="93" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">Study Planner &amp; Templates</text>
-        <text x="93" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">8 Categories · VI / EN · GOAL Mode</text>
-        <text x="93" y="52" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">study-hub-app-by-ktane.vercel.app</text>
-      </g>
+        <g class="arch-node" data-id="sre_probe_api" data-zone="transform" data-flows="admin,sre" transform="translate(740, 680)">
+          <rect class="node-rect" width="226" height="58" fill="#ffffff" stroke="#188038" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="113" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#137333">SRE Probe &amp; Logging API</text>
+          <text x="113" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">/v1/sre/overview · /v1/sre/probe</text>
+        </g>
+        <use href="#icon-cloudrun" x="734" y="822" pointer-events="none" />
 
-      <g transform="translate(70, 238)">
-        <rect width="186" height="54" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="93" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">Document Parser ($0 JS)</text>
-        <text x="93" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">unpdf · mammoth · TOC Regex</text>
-      </g>
+        <!-- Vertical Dashed Bar 4: Internal Secret Gate -->
+        <g class="arch-node" data-id="gate_secret" data-zone="transform" data-flows="admin,sre" data-gate="true">
+          <rect class="node-rect" x="1012" y="576" width="44" height="240" fill="#ffffff" fill-opacity="0.9" stroke="#f29900" stroke-width="1.2" stroke-dasharray="3,3" />
+          <text x="1039" y="696" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" fill="#b06000" transform="rotate(-90 1039 696)">X-Admin-Internal-Secret</text>
+        </g>
 
-      <g transform="translate(70, 310)">
-        <rect width="186" height="54" fill="#ffffff" stroke="#188038" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="93" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#137333">/api/health &amp; SLI Emitter</text>
-        <text x="93" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Latency · Status · app_events</text>
-      </g>
-      <use href="#icon-cloudrun" x="66" y="416" />
+        <!-- ZONE 3: BIGQUERY GOLD WAREHOUSE & ISOLATED /ADMIN STUDIO (RIGHT LAVENDER) -->
+        <rect x="1106" y="64" width="418" height="836" fill="#ebe6f4" stroke="#ffffff" stroke-width="2.5" pointer-events="none" />
+        <text x="1124" y="92" font-family="Roboto, sans-serif" font-size="14" font-weight="700" fill="#3c4043" pointer-events="none">BigQuery Warehouse &amp; Isolated /admin Studio</text>
 
-      <!-- Box 1B: Supabase Postgres & Auth -->
-      <rect x="54" y="500" width="218" height="378" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" />
-      <text x="68" y="526" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043">Supabase (ap-southeast-1)</text>
+        <!-- BigQuery Box -->
+        <rect x="1124" y="112" width="382" height="466" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" pointer-events="none" />
+        <text x="1138" y="138" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043" pointer-events="none">BigQuery Medallion Datasets (us-central1)</text>
 
-      <g transform="translate(70, 552)">
-        <rect width="186" height="58" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="93" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">10 OLTP Tables (RLS)</text>
-        <text x="93" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">profiles · hubs · exams · tasks</text>
-        <text x="93" y="52" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">templates · quizzes · audit_logs</text>
-      </g>
+        <g class="arch-node" data-id="bq_bronze" data-zone="bigquery" data-flows="elt" transform="translate(1148, 165)">
+          <rect class="node-rect" width="334" height="58" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="167" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">Bronze: studyhub_raw (12 tables)</text>
+          <text x="167" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Lossless STRING JSON + _ingested_at</text>
+        </g>
 
-      <g transform="translate(70, 628)">
-        <rect width="186" height="54" fill="#ffffff" stroke="#188038" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="93" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#137333">Telemetry &amp; SRE Tables</text>
-        <text x="93" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">app_events · sre_http_metrics</text>
-      </g>
+        <g class="arch-node" data-id="bq_gold" data-zone="bigquery" data-flows="elt,admin" transform="translate(1148, 246)">
+          <rect class="node-rect" width="334" height="68" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="167" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">Gold Star Schema (studyhub_marts)</text>
+          <text x="167" y="41" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">dim_date · dim_users · dim_hubs · dim_templates</text>
+          <text x="167" y="57" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">fact_study_tasks · user_events · quiz · sre_requests</text>
+        </g>
 
-      <g transform="translate(70, 700)">
-        <rect width="186" height="58" fill="#ffffff" stroke="#f29900" stroke-width="1.4" stroke-dasharray="4,2" filter="url(#box-shadow)" />
-        <text x="93" y="22" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">app_auth + Admin RPCs</text>
-        <text x="93" y="38" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#b06000">bcrypt hash · SECURITY DEFINER</text>
-        <text x="93" y="51" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">Google OAuth + Email (Main App)</text>
-      </g>
-      <use href="#icon-db" x="66" y="822" />
+        <g class="arch-node" data-id="bq_marts" data-zone="bigquery" data-flows="elt,admin,sre" transform="translate(1148, 336)">
+          <rect class="node-rect" width="334" height="68" fill="#ffffff" stroke="#188038" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="167" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#137333">BI &amp; SRE Marts (Partitioned + Clustered)</text>
+          <text x="167" y="41" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">mart_daily_kpis · mart_category_breakdown</text>
+          <text x="167" y="57" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">mart_user_engagement · pipeline_health · sre_golden</text>
+        </g>
 
-      <!-- ZONE 2A: SCHEDULED ELT PIPELINE (TOP-MIDDLE LAVENDER) -->
-      <rect x="316" y="64" width="760" height="412" fill="#ebe6f4" stroke="#ffffff" stroke-width="2.5" />
-      <text x="334" y="92" font-family="Roboto, sans-serif" font-size="14" font-weight="700" fill="#3c4043">Scheduled ELT Pipeline — Bronze Ingestion (Cloud Scheduler + Cloud Run Job + GCS)</text>
+        <g class="arch-node" data-id="bq_guard" data-zone="bigquery" data-flows="admin" transform="translate(1148, 424)">
+          <rect class="node-rect" width="334" height="54" fill="#ffffff" stroke="#d93025" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="167" y="22" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#c5221f">Read-Only Guard &amp; Cost Cap</text>
+          <text x="167" y="39" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Blocks DDL/DML · Max 500 MB/query · 500 rows</text>
+        </g>
+        <use href="#icon-bigquery" x="1138" y="520" pointer-events="none" />
 
-      <!-- Cloud Scheduler + Cloud Run Job -->
-      <rect x="336" y="112" width="280" height="344" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" />
-      <text x="350" y="138" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043">Scheduler &amp; Extract Job</text>
+        <!-- Isolated /admin UI Box -->
+        <rect x="1124" y="600" width="382" height="278" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" pointer-events="none" />
+        <text x="1138" y="626" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043" pointer-events="none">Isolated /admin Console (Zero App Links)</text>
 
-      <g transform="translate(356, 165)">
-        <rect width="240" height="58" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="120" y="24" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">studyhub-elt-schedule</text>
-        <text x="120" y="42" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11" fill="#5f6368">Cron: 0 */6 * * * (ICT) · OAuth SA</text>
-      </g>
+        <g class="arch-node" data-id="admin_auth" data-zone="admin" data-flows="admin" transform="translate(1148, 648)">
+          <rect class="node-rect" width="334" height="56" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="167" y="22" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">HMAC HttpOnly Session Auth</text>
+          <text x="167" y="39" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">user: admin · Secrets in Supabase + GitHub</text>
+        </g>
 
-      <g transform="translate(356, 255)">
-        <rect width="240" height="62" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="120" y="24" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">studyhub-elt-ingest (Run Job)</text>
-        <text x="120" y="41" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">admin_warehouse_export (12 tables)</text>
-        <text x="120" y="54" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">Strict Typed Schema · _ingested_at</text>
-      </g>
-      <use href="#icon-scheduler" x="350" y="400" />
+        <g class="arch-node" data-id="admin_console" data-zone="admin" data-flows="admin,sre" transform="translate(1148, 720)">
+          <rect class="node-rect" width="334" height="68" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
+          <text x="167" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">BI Charts · SQL Workbench · SRE · Diagrams</text>
+          <text x="167" y="41" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Recharts · CTE/Window/QUALIFY · CSV</text>
+          <text x="167" y="57" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">Dedicated Diagrams Tab + Kill Switch + Ops</text>
+        </g>
+        <use href="#icon-cloudrun" x="1138" y="822" pointer-events="none" />
 
-      <!-- Vertical Dashed Bar 1: Kill Switch Gate -->
-      <rect x="646" y="148" width="44" height="250" fill="#ffffff" fill-opacity="0.88" stroke="#d93025" stroke-width="1.2" stroke-dasharray="3,3" />
-      <text x="673" y="273" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" fill="#c5221f" transform="rotate(-90 673 273)">Kill Switch &le; 2027-01-26</text>
+        <!-- ZONE 4: SRE OBSERVABILITY, ERROR BUDGET & FINOPS CONTROL PLANE -->
+        <rect x="36" y="922" width="1488" height="214" fill="#e6f4ea" stroke="#ffffff" stroke-width="2.5" pointer-events="none" />
+        <use href="#icon-sre" x="50" y="932" pointer-events="none" />
+        <text x="102" y="953" font-family="Roboto, sans-serif" font-size="14" font-weight="700" fill="#137333" pointer-events="none">SRE Observability, Multi-Window Burn-Rate &amp; FinOps Control Plane — Study Hub ($0.00/mo Always Free)</text>
+        <text x="102" y="970" font-family="Roboto, sans-serif" font-size="11.2" fill="#3c4043" pointer-events="none">Spec 004: Availability &ge; 99.5% &nbsp;|&nbsp; Latency p95 &le; 400ms &nbsp;|&nbsp; ELT Freshness &le; 6h &nbsp;|&nbsp; Assertions = 100%</text>
 
-      <!-- GCS Data Lake -->
-      <rect x="720" y="112" width="266" height="344" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" />
-      <text x="734" y="138" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043">Cloud Storage (Data Lake)</text>
+        <!-- SRE 4A -->
+        <g class="arch-node" data-id="sre_logging" data-zone="sre" data-flows="sre">
+          <rect class="node-rect" x="54" y="984" width="334" height="134" fill="#ffffff" stroke="#ceead6" stroke-width="1.6" />
+          <text x="68" y="1006" font-family="Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#137333">1. Cloud Logging &amp; FinOps Guardrail</text>
+          <g transform="translate(68, 1018)">
+            <rect width="306" height="40" fill="#f8f9fa" stroke="#616161" stroke-width="1" />
+            <text x="153" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#202124">studyhub-drop-health-chatter</text>
+            <text x="153" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Drops 200 OK /health (&lt; 50 GiB/mo free)</text>
+          </g>
+          <g transform="translate(68, 1066)">
+            <rect width="306" height="40" fill="#f8f9fa" stroke="#616161" stroke-width="1" />
+            <text x="153" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#202124">Log-Based Counter Metrics</text>
+            <text x="153" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">studyhub_elt_failure &amp; admin_5xx_count</text>
+          </g>
+        </g>
 
-      <g transform="translate(740, 165)">
-        <rect width="226" height="66" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="113" y="22" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11" font-weight="600" fill="#202124">studyhub-lake-erudite-skill-273102</text>
-        <text x="113" y="39" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.2" fill="#5f6368">snapshots/dt=YYYY-MM-DD/&lt;run&gt;/</text>
-        <text x="113" y="54" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">NDJSON · Uniform Access · us-central1</text>
-      </g>
+        <!-- SRE 4B -->
+        <g class="arch-node" data-id="sre_golden" data-zone="sre" data-flows="sre">
+          <rect class="node-rect" x="424" y="984" width="348" height="134" fill="#ffffff" stroke="#ceead6" stroke-width="1.6" />
+          <text x="438" y="1006" font-family="Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#137333">2. Four Golden Signals &amp; Probes</text>
+          <g transform="translate(438, 1018)">
+            <rect width="320" height="40" fill="#f8f9fa" stroke="#616161" stroke-width="1" />
+            <text x="160" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#202124">mart_sre_golden_signals (BigQuery)</text>
+            <text x="160" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Traffic | p50/p95/p99 | Errors | ELT Lag</text>
+          </g>
+          <g transform="translate(438, 1066)">
+            <rect width="320" height="40" fill="#f8f9fa" stroke="#616161" stroke-width="1" />
+            <text x="160" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#202124">On-Demand Synthetic HTTP Probes</text>
+            <text x="160" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#188038">POST /v1/sre/probe → /, /api/health, /templates</text>
+          </g>
+        </g>
 
-      <g transform="translate(740, 255)">
-        <rect width="226" height="58" fill="#ffffff" stroke="#188038" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="113" y="24" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#137333">FinOps Lifecycle Rule</text>
-        <text x="113" y="41" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Auto-delete snapshots after 30 days</text>
-      </g>
-      <use href="#icon-gcs" x="734" y="400" />
+        <!-- SRE 4C -->
+        <g class="arch-node" data-id="sre_burn" data-zone="sre" data-flows="sre">
+          <rect class="node-rect" x="808" y="984" width="352" height="134" fill="#ffffff" stroke="#ceead6" stroke-width="1.6" />
+          <text x="822" y="1006" font-family="Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#c5221f">3. Multi-Window Burn-Rate &amp; Runbooks</text>
+          <g transform="translate(822, 1018)">
+            <rect width="324" height="40" fill="#fce8e6" stroke="#d93025" stroke-width="1.1" />
+            <text x="162" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#c5221f">Fast &ge; 14.4x (1h) &rarr; PAGE_CRITICAL</text>
+            <text x="162" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Sustained &ge; 6.0x (6h) &rarr; PAGE_URGENT</text>
+          </g>
+          <g transform="translate(822, 1066)">
+            <rect width="324" height="40" fill="#f8f9fa" stroke="#616161" stroke-width="1" />
+            <text x="162" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#202124">Actionable Runbooks</text>
+            <text x="162" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">RB-01 5xx Burn | RB-02 ELT Lag | RB-03 Killswitch</text>
+          </g>
+        </g>
 
-      <!-- Vertical Dashed Bar 2: BQ Load Quota -->
-      <rect x="1012" y="148" width="44" height="250" fill="#ffffff" fill-opacity="0.88" stroke="#9aa0a6" stroke-width="1.2" stroke-dasharray="3,3" />
-      <text x="1039" y="273" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" fill="#5f6368" transform="rotate(-90 1039 273)">BQ Load (WRITE_TRUNCATE)</text>
+        <!-- SRE 4D -->
+        <g class="arch-node" data-id="sre_budget" data-zone="sre" data-flows="sre">
+          <rect class="node-rect" x="1196" y="984" width="310" height="134" fill="#ffffff" stroke="#ceead6" stroke-width="1.6" />
+          <text x="1210" y="1006" font-family="Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#137333">4. Error Budget Gate &amp; Cutoff</text>
+          <g transform="translate(1210, 1018)">
+            <rect width="282" height="40" fill="#f8f9fa" stroke="#188038" stroke-width="1.1" />
+            <text x="141" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#137333">30-Day Error Budget Release Gate</text>
+            <text x="141" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Budget &le; 0% &rarr; FREEZE_FEATURE_RELEASES</text>
+          </g>
+          <g transform="translate(1210, 1066)">
+            <rect width="282" height="40" fill="#f8f9fa" stroke="#616161" stroke-width="1" />
+            <text x="141" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#202124">Trial Kill Switch &amp; Teardown</text>
+            <text x="141" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">2027-01-26 | gcp/scripts/teardown-gcp.sh</text>
+          </g>
+        </g>
 
-      <!-- ZONE 2B: DATAFORM MEDALLION & ADMIN API (BOTTOM-MIDDLE LAVENDER) -->
-      <rect x="316" y="498" width="760" height="402" fill="#ebe6f4" stroke="#ffffff" stroke-width="2.5" />
-      <text x="334" y="526" font-family="Roboto, sans-serif" font-size="14" font-weight="700" fill="#3c4043">Dataform Medallion ELT &amp; Isolated Admin Backend API (us-central1)</text>
+        <!-- ==================== ORTHOGONAL CONNECTORS (EACH TAGGED WITH FROM/TO/FLOWS) ==================== -->
+        <!-- App -> Supabase -->
+        <g class="arch-edge" data-from="health_sli" data-to="oltp_tables" data-flows="elt,sre">
+          <path d="M 163 364 L 163 552" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
+        </g>
 
-      <!-- Dataform Box -->
-      <rect x="336" y="544" width="280" height="334" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" />
-      <text x="350" y="570" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043">GCP Dataform (SQLX)</text>
+        <!-- Scheduler -> ELT Job -->
+        <g class="arch-edge" data-from="elt_schedule" data-to="elt_ingest" data-flows="elt">
+          <path d="M 476 223 L 476 255" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
+          <text x="530" y="242" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#202124">Trigger every 6h</text>
+        </g>
 
-      <g transform="translate(356, 595)">
-        <rect width="240" height="60" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="120" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">studyhub-warehouse</text>
-        <text x="120" y="39" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">12 Silver Views (studyhub_staging)</text>
-        <text x="120" y="52" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">TRIM · SAFE_CAST · SAFE.PARSE_JSON</text>
-      </g>
+        <!-- Supabase -> ELT Job (export RPC) -->
+        <g class="arch-edge" data-from="telemetry_tables" data-to="elt_ingest" data-flows="elt">
+          <path d="M 256 655 L 298 655 Q 308 655 308 645 L 308 296 Q 308 286 318 286 L 356 286" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
+          <rect x="291" y="388" width="22" height="122" rx="3" fill="#f8f9fa" />
+          <text x="306" y="449" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.2" fill="#202124" transform="rotate(-90 306 449)">RPC Export (12 tables)</text>
+        </g>
 
-      <g transform="translate(356, 680)">
-        <rect width="240" height="58" fill="#ffffff" stroke="#188038" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="120" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#137333">QUALIFY Dedup &amp; Assertions</text>
-        <text x="120" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Unique PK · Bounds (0..100%) · &ge; 0h</text>
-      </g>
-      <use href="#icon-dataform" x="350" y="822" />
+        <!-- ELT Job -> Kill Switch -->
+        <g class="arch-edge" data-from="elt_ingest" data-to="gate_kill_switch" data-flows="elt">
+          <path d="M 596 286 L 646 286" fill="none" stroke="#4285f4" stroke-width="1.6" />
+        </g>
 
-      <!-- Vertical Dashed Bar 3: Auth & SQL Guard -->
-      <rect x="646" y="576" width="44" height="240" fill="#ffffff" fill-opacity="0.88" stroke="#9aa0a6" stroke-width="1.2" stroke-dasharray="3,3" />
-      <text x="673" y="696" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" fill="#5f6368" transform="rotate(-90 673 696)">SQL Guard (500 MB Cap)</text>
+        <!-- Kill Switch -> GCS Lake -->
+        <g class="arch-edge" data-from="gate_kill_switch" data-to="gcs_lake" data-flows="elt">
+          <path d="M 690 286 L 740 286" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
+          <text x="715" y="274" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10" fill="#202124">NDJSON</text>
+        </g>
 
-      <!-- Cloud Run Admin API -->
-      <rect x="720" y="544" width="266" height="334" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" />
-      <text x="734" y="570" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043">Cloud Run · Admin API</text>
+        <!-- GCS Lake -> BQ Load Gate -->
+        <g class="arch-edge" data-from="gcs_lake" data-to="gate_bq_load" data-flows="elt">
+          <path d="M 966 196 L 1012 196" fill="none" stroke="#4285f4" stroke-width="1.6" />
+        </g>
 
-      <g transform="translate(740, 595)">
-        <rect width="226" height="60" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="113" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">studyhub-admin-api</text>
-        <text x="113" y="39" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">FastAPI · min-instances=0 ($0 idle)</text>
-        <text x="113" y="52" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">/v1/dashboard · /v1/sql · /v1/kill-switch</text>
-      </g>
+        <!-- BQ Load Gate -> studyhub_raw -->
+        <g class="arch-edge" data-from="gate_bq_load" data-to="bq_bronze" data-flows="elt">
+          <path d="M 1056 196 L 1148 196" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
+          <text x="1102" y="184" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.2" fill="#202124">Load Bronze</text>
+        </g>
 
-      <g transform="translate(740, 680)">
-        <rect width="226" height="58" fill="#ffffff" stroke="#188038" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="113" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#137333">SRE Probe &amp; Logging API</text>
-        <text x="113" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">/v1/sre/overview · /v1/sre/probe</text>
-      </g>
-      <use href="#icon-cloudrun" x="734" y="822" />
+        <!-- ELT Job -> Dataform -->
+        <g class="arch-edge" data-from="elt_ingest" data-to="dataform_warehouse" data-flows="elt">
+          <path d="M 476 317 L 476 595" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
+          <rect x="482" y="476" width="102" height="17" rx="3" fill="#f8f9fa" />
+          <text x="533" y="488" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10" fill="#202124">WorkflowInvocation</text>
+        </g>
 
-      <!-- Vertical Dashed Bar 4: Internal Secret Gate -->
-      <rect x="1012" y="576" width="44" height="240" fill="#ffffff" fill-opacity="0.88" stroke="#f29900" stroke-width="1.2" stroke-dasharray="3,3" />
-      <text x="1039" y="696" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" fill="#b06000" transform="rotate(-90 1039 696)">X-Admin-Internal-Secret</text>
+        <!-- Dataform -> Assertions -->
+        <g class="arch-edge" data-from="dataform_warehouse" data-to="dataform_asserts" data-flows="elt,sre">
+          <path d="M 476 655 L 476 680" fill="none" stroke="#188038" stroke-width="1.6" marker-end="url(#arrow-green)" />
+        </g>
 
-      <!-- ZONE 3: BIGQUERY GOLD WAREHOUSE & ISOLATED /ADMIN STUDIO (RIGHT LAVENDER) -->
-      <rect x="1106" y="64" width="418" height="836" fill="#ebe6f4" stroke="#ffffff" stroke-width="2.5" />
-      <text x="1124" y="92" font-family="Roboto, sans-serif" font-size="14" font-weight="700" fill="#3c4043">BigQuery Warehouse &amp; Isolated /admin Studio</text>
+        <!-- Dataform -> BigQuery Gold Star Schema -->
+        <g class="arch-edge" data-from="dataform_warehouse" data-to="bq_gold" data-flows="elt">
+          <path d="M 596 625 L 624 625 Q 634 625 634 615 L 634 497 Q 634 487 644 487 L 1084 487 Q 1094 487 1094 477 L 1094 289 Q 1094 279 1104 279 L 1148 279" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
+        </g>
 
-      <!-- BigQuery Box -->
-      <rect x="1124" y="112" width="382" height="466" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" />
-      <text x="1138" y="138" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043">BigQuery Medallion Datasets (us-central1)</text>
+        <!-- BigQuery studyhub_raw -> Gold Star Schema -->
+        <g class="arch-edge" data-from="bq_bronze" data-to="bq_gold" data-flows="elt">
+          <path d="M 1315 223 L 1315 246" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
+        </g>
 
-      <g transform="translate(1148, 165)">
-        <rect width="334" height="58" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="167" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">Bronze: studyhub_raw (12 tables)</text>
-        <text x="167" y="40" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Lossless STRING JSON + _ingested_at</text>
-      </g>
+        <!-- BigQuery Gold -> BI & SRE Marts -->
+        <g class="arch-edge" data-from="bq_gold" data-to="bq_marts" data-flows="elt,admin">
+          <path d="M 1315 314 L 1315 336" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
+        </g>
 
-      <g transform="translate(1148, 246)">
-        <rect width="334" height="68" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="167" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">Gold Star Schema (studyhub_marts)</text>
-        <text x="167" y="41" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">dim_date · dim_users · dim_hubs · dim_templates</text>
-        <text x="167" y="57" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">fact_study_tasks · user_events · quiz · sre_requests</text>
-      </g>
+        <!-- BigQuery Marts -> Secret Gate -->
+        <g class="arch-edge" data-from="bq_marts" data-to="gate_secret" data-flows="admin">
+          <path d="M 1148 367 L 1094 367 Q 1084 367 1084 377 L 1084 615 Q 1084 625 1074 625 L 1056 625" fill="none" stroke="#4285f4" stroke-width="1.6" />
+        </g>
 
-      <g transform="translate(1148, 336)">
-        <rect width="334" height="68" fill="#ffffff" stroke="#188038" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="167" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#137333">BI &amp; SRE Marts (Partitioned + Clustered)</text>
-        <text x="167" y="41" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">mart_daily_kpis · mart_category_breakdown</text>
-        <text x="167" y="57" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">mart_user_engagement · pipeline_health · sre_golden</text>
-      </g>
+        <!-- Secret Gate -> Admin API -->
+        <g class="arch-edge" data-from="gate_secret" data-to="admin_api" data-flows="admin">
+          <path d="M 1012 625 L 966 625" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
+        </g>
 
-      <g transform="translate(1148, 424)">
-        <rect width="334" height="54" fill="#ffffff" stroke="#d93025" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="167" y="22" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#c5221f">Read-Only Guard &amp; Cost Cap</text>
-        <text x="167" y="39" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Blocks DDL/DML · Max 500 MB/query · 500 rows</text>
-      </g>
-      <use href="#icon-bigquery" x="1138" y="520" />
+        <!-- SRE Probe API -> Secret Gate -->
+        <g class="arch-edge" data-from="sre_probe_api" data-to="gate_secret" data-flows="admin,sre">
+          <path d="M 966 751 L 1012 751" fill="none" stroke="#4285f4" stroke-width="1.6" />
+        </g>
 
-      <!-- Isolated /admin UI Box -->
-      <rect x="1124" y="600" width="382" height="278" fill="#e1f3fe" stroke="#ffffff" stroke-width="2" />
-      <text x="1138" y="626" font-family="Roboto, sans-serif" font-size="13" font-weight="500" fill="#3c4043">Isolated /admin Console (Zero App Links)</text>
+        <!-- Secret Gate -> Isolated /admin Console -->
+        <g class="arch-edge" data-from="gate_secret" data-to="admin_console" data-flows="admin,sre">
+          <path d="M 1056 751 L 1148 751" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
+          <text x="1102" y="741" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#202124">BI / SQL / SRE</text>
+        </g>
 
-      <g transform="translate(1148, 648)">
-        <rect width="334" height="56" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="167" y="22" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">HMAC HttpOnly Session Auth</text>
-        <text x="167" y="39" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">user: admin · Secrets in Supabase + GitHub</text>
-      </g>
+        <!-- Green Telemetry Tap A: App & Supabase Logs -> SRE Control Plane -->
+        <g class="arch-edge" data-from="telemetry_tables" data-to="sre_logging" data-flows="sre">
+          <path d="M 294 680 L 294 922" fill="none" stroke="#188038" stroke-width="1.6" marker-end="url(#arrow-green)" />
+          <rect x="196" y="903" width="92" height="15" rx="3" fill="#f8f9fa" />
+          <text x="284" y="914" text-anchor="end" font-family="Roboto, sans-serif" font-size="10.2" fill="#137333">Structured Logs</text>
+        </g>
 
-      <g transform="translate(1148, 720)">
-        <rect width="334" height="68" fill="#ffffff" stroke="#616161" stroke-width="1.2" filter="url(#box-shadow)" />
-        <text x="167" y="23" text-anchor="middle" font-family="Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">BI Charts · SQL Workbench · SRE</text>
-        <text x="167" y="41" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Recharts · CTE/Window/QUALIFY · CSV</text>
-        <text x="167" y="57" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#80868b">Embedded Diagram + Kill Switch + Ops</text>
-      </g>
-      <use href="#icon-cloudrun" x="1138" y="822" />
+        <!-- Green Telemetry Tap B: Admin API & SRE Probe -> SRE Control Plane -->
+        <g class="arch-edge" data-from="sre_probe_api" data-to="sre_golden" data-flows="sre">
+          <path d="M 628 738 L 628 922" fill="none" stroke="#188038" stroke-width="1.6" marker-end="url(#arrow-green)" />
+          <rect x="514" y="903" width="108" height="15" rx="3" fill="#f8f9fa" />
+          <text x="618" y="914" text-anchor="end" font-family="Roboto, sans-serif" font-size="10.2" fill="#137333">SLIs &amp; Probe Metrics</text>
+        </g>
 
-      <!-- ZONE 4: SRE OBSERVABILITY, ERROR BUDGET & FINOPS CONTROL PLANE -->
-      <rect x="36" y="922" width="1488" height="214" fill="#e6f4ea" stroke="#ffffff" stroke-width="2.5" />
-      <use href="#icon-sre" x="50" y="932" />
-      <text x="102" y="953" font-family="Roboto, sans-serif" font-size="14" font-weight="700" fill="#137333">SRE Observability, Multi-Window Burn-Rate &amp; FinOps Control Plane — Study Hub ($0.00/mo Always Free)</text>
-      <text x="102" y="970" font-family="Roboto, sans-serif" font-size="11.2" fill="#3c4043">Spec 004: Availability &ge; 99.5% &nbsp;|&nbsp; Latency p95 &le; 400ms &nbsp;|&nbsp; ELT Freshness &le; 6h &nbsp;|&nbsp; Assertions = 100%</text>
+        <!-- SRE Horizontal Chain -->
+        <g class="arch-edge" data-from="sre_logging" data-to="sre_golden" data-flows="sre">
+          <path d="M 388 1051 L 424 1051" fill="none" stroke="#188038" stroke-width="1.8" marker-end="url(#arrow-green)" />
+        </g>
+        <g class="arch-edge" data-from="sre_golden" data-to="sre_burn" data-flows="sre">
+          <path d="M 772 1051 L 808 1051" fill="none" stroke="#ea4335" stroke-width="1.8" marker-end="url(#arrow-red)" />
+        </g>
+        <g class="arch-edge" data-from="sre_burn" data-to="sre_budget" data-flows="sre">
+          <path d="M 1160 1051 L 1196 1051" fill="none" stroke="#188038" stroke-width="1.8" marker-end="url(#arrow-green)" />
+        </g>
+      </svg>
+    </div>
 
-      <!-- SRE 4A -->
-      <rect x="54" y="984" width="334" height="134" fill="#ffffff" stroke="#ceead6" stroke-width="1.6" />
-      <text x="68" y="1006" font-family="Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#137333">1. Cloud Logging &amp; FinOps Guardrail</text>
-      <g transform="translate(68, 1018)">
-        <rect width="306" height="40" fill="#f8f9fa" stroke="#616161" stroke-width="1" />
-        <text x="153" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#202124">studyhub-drop-health-chatter</text>
-        <text x="153" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Drops 200 OK /health (&lt; 50 GiB/mo free)</text>
-      </g>
-      <g transform="translate(68, 1066)">
-        <rect width="306" height="40" fill="#f8f9fa" stroke="#616161" stroke-width="1" />
-        <text x="153" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#202124">Log-Based Counter Metrics</text>
-        <text x="153" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">studyhub_elt_failure &amp; admin_5xx_count</text>
-      </g>
-
-      <!-- SRE 4B -->
-      <rect x="424" y="984" width="348" height="134" fill="#ffffff" stroke="#ceead6" stroke-width="1.6" />
-      <text x="438" y="1006" font-family="Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#137333">2. Four Golden Signals &amp; Probes</text>
-      <g transform="translate(438, 1018)">
-        <rect width="320" height="40" fill="#f8f9fa" stroke="#616161" stroke-width="1" />
-        <text x="160" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#202124">mart_sre_golden_signals (BigQuery)</text>
-        <text x="160" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Traffic | p50/p95/p99 | Errors | ELT Lag</text>
-      </g>
-      <g transform="translate(438, 1066)">
-        <rect width="320" height="40" fill="#f8f9fa" stroke="#616161" stroke-width="1" />
-        <text x="160" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#202124">On-Demand Synthetic HTTP Probes</text>
-        <text x="160" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#188038">POST /v1/sre/probe → /, /api/health, /templates</text>
-      </g>
-
-      <!-- SRE 4C -->
-      <rect x="808" y="984" width="352" height="134" fill="#ffffff" stroke="#ceead6" stroke-width="1.6" />
-      <text x="822" y="1006" font-family="Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#c5221f">3. Multi-Window Burn-Rate &amp; Runbooks</text>
-      <g transform="translate(822, 1018)">
-        <rect width="324" height="40" fill="#fce8e6" stroke="#d93025" stroke-width="1.1" />
-        <text x="162" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#c5221f">Fast &ge; 14.4x (1h) &rarr; PAGE_CRITICAL</text>
-        <text x="162" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Sustained &ge; 6.0x (6h) &rarr; PAGE_URGENT</text>
-      </g>
-      <g transform="translate(822, 1066)">
-        <rect width="324" height="40" fill="#f8f9fa" stroke="#616161" stroke-width="1" />
-        <text x="162" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#202124">Actionable Runbooks</text>
-        <text x="162" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">RB-01 5xx Burn | RB-02 ELT Lag | RB-03 Killswitch</text>
-      </g>
-
-      <!-- SRE 4D -->
-      <rect x="1196" y="984" width="310" height="134" fill="#ffffff" stroke="#ceead6" stroke-width="1.6" />
-      <text x="1210" y="1006" font-family="Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#137333">4. Error Budget Gate &amp; Cutoff</text>
-      <g transform="translate(1210, 1018)">
-        <rect width="282" height="40" fill="#f8f9fa" stroke="#188038" stroke-width="1.1" />
-        <text x="141" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#137333">30-Day Error Budget Release Gate</text>
-        <text x="141" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">Budget &le; 0% &rarr; FREEZE_FEATURE_RELEASES</text>
-      </g>
-      <g transform="translate(1210, 1066)">
-        <rect width="282" height="40" fill="#f8f9fa" stroke="#616161" stroke-width="1" />
-        <text x="141" y="17" text-anchor="middle" font-family="Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#202124">Trial Kill Switch &amp; Teardown</text>
-        <text x="141" y="32" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#5f6368">2027-01-26 | gcp/scripts/teardown-gcp.sh</text>
-      </g>
-
-      <!-- ORTHOGONAL CONNECTORS -->
-      <!-- App -> Supabase -->
-      <path d="M 163 364 L 163 552" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
-
-      <!-- Scheduler -> ELT Job -->
-      <path d="M 476 223 L 476 255" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
-      <text x="530" y="242" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.5" fill="#202124">Trigger every 6h</text>
-
-      <!-- Supabase -> ELT Job (export RPC) -->
-      <path d="M 256 655 L 298 655 Q 308 655 308 645 L 308 296 Q 308 286 318 286 L 356 286" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
-      <rect x="291" y="388" width="22" height="122" rx="3" fill="#f8f9fa" />
-      <text x="306" y="449" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.2" fill="#202124" transform="rotate(-90 306 449)">RPC Export (12 tables)</text>
-
-      <!-- ELT Job -> Kill Switch -> GCS Lake -->
-      <path d="M 596 286 L 646 286" fill="none" stroke="#4285f4" stroke-width="1.6" />
-      <path d="M 690 286 L 740 286" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
-      <text x="715" y="274" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10" fill="#202124">NDJSON</text>
-
-      <!-- GCS Lake -> BQ Load -> studyhub_raw -->
-      <path d="M 966 196 L 1012 196" fill="none" stroke="#4285f4" stroke-width="1.6" />
-      <path d="M 1056 196 L 1148 196" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
-      <text x="1102" y="184" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10.2" fill="#202124">Load Bronze</text>
-
-      <!-- ELT Job -> Dataform -->
-      <path d="M 476 317 L 476 595" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
-      <rect x="482" y="476" width="102" height="17" rx="3" fill="#f8f9fa" />
-      <text x="533" y="488" text-anchor="middle" font-family="Roboto, sans-serif" font-size="10" fill="#202124">WorkflowInvocation</text>
-
-      <!-- Dataform -> Assertions -->
-      <path d="M 476 655 L 476 680" fill="none" stroke="#188038" stroke-width="1.6" marker-end="url(#arrow-green)" />
-
-      <!-- Dataform -> BigQuery Gold Star Schema (routed cleanly in the gap y=487, zero title overlap) -->
-      <path d="M 596 625 L 624 625 Q 634 625 634 615 L 634 497 Q 634 487 644 487 L 1084 487 Q 1094 487 1094 477 L 1094 289 Q 1094 279 1104 279 L 1148 279" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
-
-      <!-- BigQuery studyhub_raw -> Gold Star Schema -> BI Marts -->
-      <path d="M 1315 223 L 1315 246" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
-      <path d="M 1315 314 L 1315 336" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
-
-      <!-- BigQuery -> Admin API (SQL / BI read) -->
-      <path d="M 1148 367 L 1094 367 Q 1084 367 1084 377 L 1084 615 Q 1084 625 1074 625 L 1056 625" fill="none" stroke="#4285f4" stroke-width="1.6" />
-      <path d="M 1012 625 L 966 625" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
-
-      <!-- Admin API -> Isolated /admin Studio -->
-      <path d="M 966 751 L 1012 751" fill="none" stroke="#4285f4" stroke-width="1.6" />
-      <path d="M 1056 751 L 1148 751" fill="none" stroke="#4285f4" stroke-width="1.6" marker-end="url(#arrow-blue)" />
-      <text x="1102" y="741" text-anchor="middle" font-family="Roboto, sans-serif" font-size="9.5" fill="#202124">BI / SQL / SRE</text>
-
-      <!-- Green Telemetry Tap A: App & Supabase Logs -> SRE Control Plane -->
-      <path d="M 294 680 L 294 922" fill="none" stroke="#188038" stroke-width="1.6" marker-end="url(#arrow-green)" />
-      <rect x="196" y="903" width="92" height="15" rx="3" fill="#f8f9fa" />
-      <text x="284" y="914" text-anchor="end" font-family="Roboto, sans-serif" font-size="10.2" fill="#137333">Structured Logs</text>
-
-      <!-- Green Telemetry Tap B: Admin API & SRE Probe -> SRE Control Plane -->
-      <path d="M 628 738 L 628 922" fill="none" stroke="#188038" stroke-width="1.6" marker-end="url(#arrow-green)" />
-      <rect x="514" y="903" width="108" height="15" rx="3" fill="#f8f9fa" />
-      <text x="618" y="914" text-anchor="end" font-family="Roboto, sans-serif" font-size="10.2" fill="#137333">SLIs &amp; Probe Metrics</text>
-
-      <!-- SRE Horizontal Chain -->
-      <path d="M 388 1051 L 424 1051" fill="none" stroke="#188038" stroke-width="1.8" marker-end="url(#arrow-green)" />
-      <path d="M 772 1051 L 808 1051" fill="none" stroke="#ea4335" stroke-width="1.8" marker-end="url(#arrow-red)" />
-      <path d="M 1160 1051 L 1196 1051" fill="none" stroke="#188038" stroke-width="1.8" marker-end="url(#arrow-green)" />
-    </svg>
+    <!-- Bottom Interactive Inspector Bar -->
+    <footer class="inspector" id="inspector">
+      <div class="inspector-main">
+        <span class="insp-badge" id="insp-badge">Overview</span>
+        <span class="insp-name" id="insp-name">Study Hub Studio — 28 interactive components</span>
+        <span class="insp-meta" id="insp-meta">Vercel + Supabase → Cloud Run ELT → GCS → Dataform → BigQuery → Isolated /admin &amp; $0 SRE Plane</span>
+      </div>
+      <div class="insp-lineage" id="insp-lineage">
+        <span class="insp-hint">Hover or click any component to trace its upstream &amp; downstream flow.</span>
+      </div>
+    </footer>
   </div>
 
   <script>
     (function () {
-      let isAnimating = true;
-      const btn = document.getElementById("btn-toggle-anim");
-      const paths = document.querySelectorAll("#gcp-arch-svg path[marker-end]");
+      const nodes = Array.from(document.querySelectorAll(".arch-node"));
+      const edges = Array.from(document.querySelectorAll(".arch-edge"));
+      const flowPaths = Array.from(document.querySelectorAll("#gcp-arch-svg path[marker-end]"));
+      const filterBtns = Array.from(document.querySelectorAll(".filter-btn"));
+      const animBtn = document.getElementById("btn-toggle-anim");
+      const animLabel = document.getElementById("anim-label");
 
-      function applyState() {
-        paths.forEach((p) => p.classList.toggle("flowing-line", isAnimating));
-        btn.textContent = isAnimating ? "Pause Flow Animation" : "Play Flow Animation";
-        btn.classList.toggle("active", isAnimating);
+      const inspBadge = document.getElementById("insp-badge");
+      const inspName = document.getElementById("insp-name");
+      const inspMeta = document.getElementById("insp-meta");
+      const inspLineage = document.getElementById("insp-lineage");
+
+      const ZONE_COLORS = {
+        vercel: { bg: "#dbeafe", color: "#1e40af", label: "Vercel" },
+        supabase: { bg: "#dcfce7", color: "#166534", label: "Supabase" },
+        elt: { bg: "#e0e7ff", color: "#3730a3", label: "ELT Pipeline" },
+        transform: { bg: "#fef3c7", color: "#92400e", label: "Dataform / API" },
+        bigquery: { bg: "#ccfbf1", color: "#115e59", label: "BigQuery" },
+        admin: { bg: "#ede9fe", color: "#5b21b6", label: "Admin Studio" },
+        sre: { bg: "#ceead6", color: "#137333", label: "SRE Control" }
+      };
+
+      const META = {
+        app_planner: {
+          name: "Study Planner & Templates",
+          meta: "Next.js 15 App Router · 8 categories · VI/EN · GOAL mode · study-hub-app-by-ktane.vercel.app",
+          up: ["Browser Users"],
+          down: ["doc_parser", "health_sli", "oltp_tables"]
+        },
+        doc_parser: {
+          name: "Document Parser ($0 JS)",
+          meta: "Deterministic local parsing via unpdf + mammoth + TOC regex (≤4 MB, zero paid AI API)",
+          up: ["app_planner"],
+          down: ["oltp_tables"]
+        },
+        health_sli: {
+          name: "/api/health & SLI Emitter",
+          meta: "Emits route latency, HTTP status, and app_events telemetry for SLO availability & p95 tracking",
+          up: ["app_planner"],
+          down: ["oltp_tables", "telemetry_tables", "sre_probe_api"]
+        },
+        oltp_tables: {
+          name: "10 OLTP Tables (RLS)",
+          meta: "Supabase ap-southeast-1 · profiles, study_hubs, exams, schedule_days/tasks, domains, quizzes, templates, audit_logs",
+          up: ["app_planner", "doc_parser", "health_sli"],
+          down: ["elt_ingest", "app_auth_rpc"]
+        },
+        telemetry_tables: {
+          name: "Telemetry & SRE Tables",
+          meta: "app_events & sre_http_metrics storing product funnel events and synthetic/API SLI probes",
+          up: ["health_sli", "sre_probe_api"],
+          down: ["elt_ingest", "sre_logging"]
+        },
+        app_auth_rpc: {
+          name: "app_auth + Admin RPCs",
+          meta: "bcrypt-hashed standalone admin credentials + secret-gated SECURITY DEFINER export & SRE RPCs",
+          up: ["oltp_tables"],
+          down: ["elt_ingest", "admin_auth"]
+        },
+        elt_schedule: {
+          name: "studyhub-elt-schedule",
+          meta: "Cloud Scheduler cron 0 */6 * * * (ICT) invoking Cloud Run Job via OAuth service account",
+          up: ["Cron (Every 6h)"],
+          down: ["elt_ingest"]
+        },
+        elt_ingest: {
+          name: "studyhub-elt-ingest (Cloud Run Job)",
+          meta: "Exports 12 tables via admin_warehouse_export RPC, stages NDJSON to GCS, triggers Dataform",
+          up: ["elt_schedule", "telemetry_tables", "oltp_tables"],
+          down: ["gate_kill_switch", "gcs_lake", "dataform_warehouse"]
+        },
+        gate_kill_switch: {
+          name: "Kill Switch Gate (≤ 2027-01-26)",
+          meta: "Pauses Cloud Scheduler & halts ELT before GCP free-trial cutoff; 1-click toggle in /admin",
+          up: ["elt_ingest"],
+          down: ["gcs_lake", "sre_budget"]
+        },
+        gcs_lake: {
+          name: "studyhub-lake-erudite-skill-273102",
+          meta: "Uniform-access GCS bucket (us-central1) storing snapshots/dt=YYYY-MM-DD/<run>/*.ndjson",
+          up: ["gate_kill_switch", "elt_ingest"],
+          down: ["gcs_lifecycle", "gate_bq_load", "bq_bronze"]
+        },
+        gcs_lifecycle: {
+          name: "FinOps Lifecycle Rule",
+          meta: "Automatically deletes raw GCS snapshots after 30 days to keep storage within free tier",
+          up: ["gcs_lake"],
+          down: ["sre_budget"]
+        },
+        gate_bq_load: {
+          name: "BQ Load (WRITE_TRUNCATE)",
+          meta: "Loads NDJSON snapshots atomically into studyhub_raw using strict typed schemas + _ingested_at",
+          up: ["gcs_lake"],
+          down: ["bq_bronze"]
+        },
+        dataform_warehouse: {
+          name: "studyhub-warehouse (Dataform)",
+          meta: "29 SQLX files (Core 3.0.15) · 12 Silver views in studyhub_staging with TRIM / SAFE_CAST / SAFE.PARSE_JSON",
+          up: ["elt_ingest", "bq_bronze"],
+          down: ["dataform_asserts", "bq_gold"]
+        },
+        dataform_asserts: {
+          name: "QUALIFY Dedup & Assertions",
+          meta: "ROW_NUMBER() dedup + assert_dim_users_unique_pk & assert_fact_tasks_valid_bounds (0 failing rows)",
+          up: ["dataform_warehouse"],
+          down: ["sre_golden", "bq_gold"]
+        },
+        gate_sql_guard: {
+          name: "SQL Guard (500 MB Cap)",
+          meta: "Blocks DDL/DML statements, dry-runs bytes scanned, caps query execution at 500 MB / 500 rows",
+          up: ["bq_marts", "bq_guard"],
+          down: ["admin_api"]
+        },
+        admin_api: {
+          name: "studyhub-admin-api (Cloud Run)",
+          meta: "FastAPI backend · min-instances=0 ($0 idle) · /v1/dashboard, /v1/sql, /v1/kill-switch",
+          up: ["gate_secret", "gate_sql_guard", "bq_marts"],
+          down: ["sre_probe_api", "admin_console"]
+        },
+        sre_probe_api: {
+          name: "SRE Probe & Logging API",
+          meta: "FastAPI endpoints /v1/sre/overview & /v1/sre/probe measuring live latency & Cloud Logging status",
+          up: ["admin_api", "health_sli"],
+          down: ["gate_secret", "admin_console", "sre_golden", "telemetry_tables"]
+        },
+        gate_secret: {
+          name: "X-Admin-Internal-Secret",
+          meta: "Shared secret header protecting all Cloud Run Admin API calls from unauthorized public access",
+          up: ["bq_marts", "sre_probe_api"],
+          down: ["admin_api", "admin_console"]
+        },
+        bq_bronze: {
+          name: "Bronze: studyhub_raw (12 tables)",
+          meta: "Lossless raw STRING JSON snapshots from Supabase + _ingested_at metadata column",
+          up: ["gate_bq_load", "gcs_lake"],
+          down: ["bq_gold", "dataform_warehouse"]
+        },
+        bq_gold: {
+          name: "Gold Star Schema (studyhub_marts)",
+          meta: "4 Dimensions (dim_date, users, hubs, templates) × 4 Facts (tasks, events, quiz, sre_requests)",
+          up: ["dataform_warehouse", "bq_bronze"],
+          down: ["bq_marts"]
+        },
+        bq_marts: {
+          name: "BI & SRE Marts (Partitioned)",
+          meta: "mart_daily_kpis, category_breakdown, user_engagement, pipeline_health, sre_golden_signals",
+          up: ["bq_gold"],
+          down: ["bq_guard", "gate_secret", "admin_api", "sre_golden"]
+        },
+        bq_guard: {
+          name: "Read-Only Guard & Cost Cap",
+          meta: "Enforces SELECT/WITH read-only SQL, 500 MB scan limit, and 500-row cap inside Admin SQL Workbench",
+          up: ["bq_marts"],
+          down: ["gate_sql_guard", "admin_api"]
+        },
+        admin_auth: {
+          name: "HMAC HttpOnly Session Auth",
+          meta: "Isolated /admin login (user: admin, bcrypt password in Supabase + GitHub Secret, HMAC-SHA256 cookie)",
+          up: ["app_auth_rpc"],
+          down: ["admin_console"]
+        },
+        admin_console: {
+          name: "Isolated /admin Console",
+          meta: "Zero links from main app · Analytics BI, SQL Workbench, SRE, dedicated Diagrams tab, Kill Switch, Ops",
+          up: ["admin_auth", "gate_secret", "sre_probe_api", "admin_api"],
+          down: ["Admin Browser"]
+        },
+        sre_logging: {
+          name: "1. Cloud Logging & FinOps Guardrail",
+          meta: "Always-Free < 50 GiB/mo · excludes 200 OK /health chatter · tracks elt_failure & admin_5xx counters",
+          up: ["telemetry_tables"],
+          down: ["sre_golden"]
+        },
+        sre_golden: {
+          name: "2. Four Golden Signals & Probes",
+          meta: "Traffic, Latency (p50/p95/p99), Errors, and ELT Saturation rolled up in mart_sre_golden_signals",
+          up: ["sre_logging", "sre_probe_api", "bq_marts", "dataform_asserts"],
+          down: ["sre_burn"]
+        },
+        sre_burn: {
+          name: "3. Multi-Window Burn-Rate & Runbooks",
+          meta: "1h ≥14.4× → PAGE_CRITICAL · 6h ≥6.0× → PAGE_URGENT · actionable RB-01 / RB-02 / RB-03",
+          up: ["sre_golden"],
+          down: ["sre_budget"]
+        },
+        sre_budget: {
+          name: "4. Error Budget Gate & Cutoff",
+          meta: "30d SLO 99.5% budget ≤ 0% → FREEZE_FEATURE_RELEASES · trial teardown script for 2027-01-26",
+          up: ["sre_burn", "gate_kill_switch", "gcs_lifecycle"],
+          down: ["Release Gate"]
+        }
+      };
+
+      let isAnimating = true;
+      let currentFlow = "all";
+      let pinnedId = null;
+
+      function applyAnimationState() {
+        flowPaths.forEach((p) => p.classList.toggle("flowing-line", isAnimating));
+        animBtn.classList.toggle("paused", !isAnimating);
+        animLabel.textContent = isAnimating ? "Pause Flow Animation" : "Play Flow Animation";
       }
 
-      btn.addEventListener("click", () => {
-        isAnimating = !isAnimating;
-        applyState();
+      function clearVisuals() {
+        nodes.forEach((n) => n.classList.remove("dimmed", "selected"));
+        edges.forEach((e) => e.classList.remove("dimmed", "edge-active"));
+      }
+
+      function setOverviewInspector() {
+        inspBadge.style.background = "#e2e8f0";
+        inspBadge.style.color = "#334155";
+        inspBadge.textContent = "Overview";
+        inspName.textContent = "Study Hub Studio — 28 interactive components";
+        inspMeta.textContent = "Vercel + Supabase → Cloud Run ELT → GCS → Dataform → BigQuery → Isolated /admin & $0 SRE Plane";
+        inspLineage.innerHTML = `<span class="insp-hint">Hover or click any component to trace its upstream &amp; downstream flow.</span>`;
+      }
+
+      function applyFlowFilter(flow) {
+        currentFlow = flow;
+        pinnedId = null;
+        clearVisuals();
+        filterBtns.forEach((b) => b.classList.toggle("active", b.dataset.flow === flow));
+
+        if (flow === "all") {
+          setOverviewInspector();
+          return;
+        }
+
+        nodes.forEach((n) => {
+          const list = (n.dataset.flows || "").split(",");
+          n.classList.toggle("dimmed", !list.includes(flow));
+        });
+
+        edges.forEach((e) => {
+          const list = (e.dataset.flows || "").split(",");
+          const ok = list.includes(flow);
+          e.classList.toggle("dimmed", !ok);
+          e.classList.toggle("edge-active", ok);
+        });
+
+        const info = {
+          elt: ["ELT Pipeline", "Supabase → Cloud Run Job → GCS → Dataform → BigQuery", "Highlighting 6-hour scheduled extraction, Bronze NDJSON load, Silver cleaning views, and Gold marts."],
+          admin: ["Admin & SQL Flow", "BigQuery Marts → SQL Guard → Admin API → /admin Console", "Highlighting secret-authenticated FastAPI read-only SQL Workbench (500 MB cap) and HMAC session auth."],
+          sre: ["SRE & FinOps", "Telemetry & Probes → Logging Guardrail → Golden Signals → Error Budget", "Highlighting $0.00/mo Always-Free observability, burn-rate alerts, runbooks, and 2027-01-26 cutoff gate."]
+        }[flow];
+
+        inspBadge.style.background = flow === "sre" ? "#ceead6" : "#e8f0fe";
+        inspBadge.style.color = flow === "sre" ? "#137333" : "#1a73e8";
+        inspBadge.textContent = info[0];
+        inspName.textContent = info[1];
+        inspMeta.textContent = info[2];
+        inspLineage.innerHTML = `<button type="button" class="clear-btn" id="btn-reset-flow">Show Full Architecture</button>`;
+        const rb = document.getElementById("btn-reset-flow");
+        if (rb) rb.addEventListener("click", () => applyFlowFilter("all"));
+      }
+
+      function renderPill(idOrLabel) {
+        if (META[idOrLabel]) {
+          return `<button type="button" class="insp-pill" data-jump="${idOrLabel}">${idOrLabel}</button>`;
+        }
+        return `<span class="insp-pill-static">${idOrLabel}</span>`;
+      }
+
+      function highlightComponent(nodeId) {
+        const info = META[nodeId];
+        if (!info) return;
+
+        const nodeEl = nodes.find((n) => n.dataset.id === nodeId);
+        const zone = nodeEl ? nodeEl.dataset.zone : "elt";
+        const zColor = ZONE_COLORS[zone] || ZONE_COLORS.elt;
+
+        const connectedNodes = new Set([nodeId]);
+        const connectedEdges = new Set();
+
+        // Add logical upstream/downstream neighbors from META
+        info.up.forEach((id) => { if (META[id]) connectedNodes.add(id); });
+        info.down.forEach((id) => { if (META[id]) connectedNodes.add(id); });
+
+        // Add edges directly touching nodeId
+        edges.forEach((e) => {
+          const from = e.dataset.from;
+          const to = e.dataset.to;
+          if (from === nodeId || to === nodeId) {
+            connectedEdges.add(e);
+            connectedNodes.add(from);
+            connectedNodes.add(to);
+          }
+        });
+
+        // Smart Gate Pass-Through: expand 1 hop past any connected vertical dashed gate
+        const gatesToExpand = [];
+        connectedNodes.forEach((id) => {
+          if (id === nodeId) return;
+          const el = nodes.find((n) => n.dataset.id === id);
+          if (el && el.dataset.gate === "true") gatesToExpand.push(id);
+        });
+        gatesToExpand.forEach((gateId) => {
+          edges.forEach((e) => {
+            if (e.dataset.from === gateId && connectedNodes.has(e.dataset.to)) {
+              connectedEdges.add(e);
+            } else if (e.dataset.to === gateId && connectedNodes.has(e.dataset.from)) {
+              connectedEdges.add(e);
+            } else if (e.dataset.from === gateId || e.dataset.to === gateId) {
+              if (e.dataset.from === nodeId || e.dataset.to === nodeId) return;
+              connectedEdges.add(e);
+              connectedNodes.add(e.dataset.from);
+              connectedNodes.add(e.dataset.to);
+            }
+          });
+        });
+
+        nodes.forEach((n) => {
+          const id = n.dataset.id;
+          n.classList.toggle("selected", id === nodeId);
+          n.classList.toggle("dimmed", !connectedNodes.has(id));
+        });
+
+        edges.forEach((e) => {
+          const hit = connectedEdges.has(e);
+          e.classList.toggle("edge-active", hit);
+          e.classList.toggle("dimmed", !hit);
+        });
+
+        inspBadge.style.background = zColor.bg;
+        inspBadge.style.color = zColor.color;
+        inspBadge.textContent = zColor.label;
+        inspName.textContent = info.name;
+        inspMeta.textContent = info.meta;
+        inspLineage.innerHTML = `
+          <span><strong>Upstream:</strong> ${info.up.map(renderPill).join(" ")}</span>
+          <span><strong>Downstream:</strong> ${info.down.map(renderPill).join(" ")}</span>
+          ${pinnedId ? `<button type="button" class="clear-btn" id="btn-clear-pin">Clear</button>` : ""}
+        `;
+
+        inspLineage.querySelectorAll("[data-jump]").forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const target = btn.dataset.jump;
+            pinnedId = target;
+            highlightComponent(target);
+          });
+        });
+
+        const cb = document.getElementById("btn-clear-pin");
+        if (cb) {
+          cb.addEventListener("click", () => {
+            pinnedId = null;
+            applyFlowFilter(currentFlow);
+          });
+        }
+      }
+
+      nodes.forEach((node) => {
+        const id = node.dataset.id;
+        node.addEventListener("mouseenter", () => {
+          if (!pinnedId) highlightComponent(id);
+        });
+        node.addEventListener("mouseleave", () => {
+          if (!pinnedId) applyFlowFilter(currentFlow);
+        });
+        node.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (pinnedId === id) {
+            pinnedId = null;
+            applyFlowFilter(currentFlow);
+          } else {
+            pinnedId = id;
+            highlightComponent(id);
+          }
+        });
       });
 
-      applyState();
+      document.getElementById("canvas-bg").addEventListener("click", () => {
+        if (pinnedId) {
+          pinnedId = null;
+          applyFlowFilter(currentFlow);
+        }
+      });
 
+      filterBtns.forEach((btn) => {
+        btn.addEventListener("click", () => applyFlowFilter(btn.dataset.flow));
+      });
+
+      animBtn.addEventListener("click", () => {
+        isAnimating = !isAnimating;
+        applyAnimationState();
+      });
+
+      applyAnimationState();
+
+      // Embed Mode (?embed=1): remove outer 100dvh cap and report height to /admin
       if (new URLSearchParams(window.location.search).get("embed") === "1") {
         document.documentElement.classList.add("embed-mode");
         document.body.classList.add("embed-mode");
-        const canvas = document.querySelector(".diagram-canvas");
+        const shell = document.querySelector(".app-shell");
         const postHeight = () => {
           const height = Math.ceil(document.documentElement.scrollHeight);
           if (window.parent && window.parent !== window && height > 0) {
@@ -550,8 +1325,8 @@
             );
           }
         };
-        if (typeof ResizeObserver === "function" && canvas) {
-          new ResizeObserver(postHeight).observe(canvas);
+        if (typeof ResizeObserver === "function" && shell) {
+          new ResizeObserver(postHeight).observe(shell);
         }
         window.addEventListener("load", postHeight);
         setTimeout(postHeight, 100);
