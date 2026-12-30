@@ -1,0 +1,22 @@
+-- Study Hub Platform — Optional Seed Data for Supabase
+-- Promote your first signed-up account to admin with:
+-- UPDATE public.profiles SET role = 'admin' WHERE email = 'your-email@example.com';
+
+-- Example public template insert (replace AUTHOR_UUID with an existing profiles.id):
+-- INSERT INTO public.templates (
+--   slug, author_id, title, description, category, difficulty, total_hours, exam_count,
+--   status, is_featured, is_official, payload
+-- ) VALUES (
+--   'aws-saa-6-week-sprint',
+--   'AUTHOR_UUID',
+--   'AWS Solutions Architect Associate · 6-Week Sprint',
+--   'Lộ trình 6 tuần tập trung IAM, VPC, EC2, S3, RDS, Serverless và 3 lượt thi thử.',
+--   'cloud',
+--   'Intermediate',
+--   48,
+--   1,
+--   'published',
+--   true,
+--   true,
+--   '{"weekdayHours":1.5,"weekendHours":3,"exams":[{"code":"SAA","name":"AWS Solutions Architect Associate","tag":"SAA-C03","color":"#d97706","offsetDays":42,"estHours":48,"mode":"online"}]}'::jsonb
+-- );

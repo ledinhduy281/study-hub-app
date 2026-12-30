@@ -1,0 +1,760 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  BookOpen,
+  CalendarClock,
+  Check,
+  ClipboardCheck,
+  Copy,
+  Download,
+  ExternalLink,
+  Globe,
+  LayoutGrid,
+  Lock,
+  MapPin,
+  Plus,
+  RefreshCw,
+} from "lucide-react";
+import { QuizRunner } from "@/components/QuizRunner";
+import { Modal } from "@/components/ui/Modal";
+import type { QuizBank, StudyHubDetail } from "@/types/domain";
+
+interface HubWorkspaceProps {
+  initialHub: StudyHubDetail;
+  canEdit: boolean;
+  isLoggedIn: boolean;
+}
+
+export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspaceProps) {
+  const [hub, setHub] = useState<StudyHubDetail>(initialHub);
+  const [tab, setTab] = useState<"overview" | "schedule" | "curriculum" | "quiz">("overview");
+  const [examFilter, setExamFilter] = useState("all");
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const [activeQuizIdx, setActiveQuizIdx] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // Add Task modal
+  const [openAddTask, setOpenAddTask] = useState(false);
+  const [taskDate, setTaskDate] = useState(hub.startDate);
+  const [taskExamId, setTaskExamId] = useState(hub.exams[0]?.id || "");
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskHours, setTaskHours] = useState(1.5);
+
+  const examMap = useMemo(() => new Map(hub.exams.map((e) => [e.id, e])), [hub.exams]);
+
+  const stats = useMemo(() => {
+    const allTasks = hub.days.flatMap((d) => d.tasks);
+    const totalTasks = allTasks.length;
+    const doneTasks = allTasks.filter((t) => t.isDone).length;
+    const totalHours = Math.round(allTasks.reduce((s, t) => s + t.hours, 0) * 10) / 10;
+    const doneHours = Math.round(allTasks.filter((t) => t.isDone).reduce((s, t) => s + t.hours, 0) * 10) / 10;
+    const passed = hub.exams.filter((e) => e.result === "pass").length;
+    const pct = totalHours > 0 ? Math.round((doneHours / totalHours) * 100) : 0;
+    return { totalTasks, doneTasks, totalHours, doneHours, passed, pct };
+  }, [hub]);
+
+  async function toggleTask(taskId: string, isDone: boolean) {
+    if (!canEdit) return;
+    const res = await fetch(`/api/hubs/${hub.id}/schedule`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "toggle_task", taskId, isDone }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setHub(data.hub);
+    }
+  }
+
+  async function togglePublic() {
+    if (!canEdit) return;
+    const res = await fetch(`/api/hubs/${hub.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isPublic: !hub.isPublic }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setHub(data.hub);
+    }
+  }
+
+  async function updateExamResult(examId: string, result: string) {
+    if (!canEdit) return;
+    const res = await fetch(`/api/hubs/${hub.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        examUpdate: { examId, result: result === "pass" || result === "fail" ? result : null },
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setHub(data.hub);
+    }
+  }
+
+  async function handleReschedule() {
+    if (!canEdit) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/hubs/${hub.id}/schedule`, { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        setHub(data.hub);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAddTask(e: React.FormEvent) {
+    e.preventDefault();
+    if (!canEdit) return;
+    const res = await fetch(`/api/hubs/${hub.id}/schedule`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "add_task",
+        date: taskDate,
+        examId: taskExamId,
+        title: taskTitle,
+        hours: Number(taskHours),
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setHub(data.hub);
+      setTaskTitle("");
+      setOpenAddTask(false);
+    }
+  }
+
+  async function toggleLesson(domainId: string, lessonId: string, done: boolean) {
+    if (!canEdit) return;
+    const res = await fetch(`/api/hubs/${hub.id}/curriculum`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "toggle_lesson", domainId, lessonId, done }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setHub(data.hub);
+    }
+  }
+
+  async function saveNote(domainId: string, note: string) {
+    if (!canEdit) return;
+    await fetch(`/api/hubs/${hub.id}/curriculum`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "save_note", domainId, note }),
+    });
+  }
+
+  function exportJson() {
+    const blob = new Blob([JSON.stringify(hub, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${hub.slug}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function copyShareUrl() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore
+    }
+  }
+
+  const focusDay = hub.days.find((d) => d.dayType === "study" && d.tasks.some((t) => !t.isDone)) || hub.days[0];
+
+  const filteredDays = hub.days.filter((day) => {
+    if (day.dayType === "exam") {
+      if (pendingOnly) return false;
+      return examFilter === "all" || day.examId === examFilter;
+    }
+    if (day.dayType === "rest") {
+      return !pendingOnly && examFilter === "all";
+    }
+    const vis = day.tasks.filter((t) => (examFilter === "all" || t.examId === examFilter) && (!pendingOnly || !t.isDone));
+    return vis.length > 0;
+  });
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase bg-[var(--surface-2)] text-[var(--muted)]">
+              {hub.category}
+            </span>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--muted)]">
+              {hub.isPublic ? (
+                <>
+                  <Globe className="h-3.5 w-3.5 text-[var(--accent)]" /> Công khai
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5" /> Riêng tư
+                </>
+              )}
+            </span>
+            <span className="text-xs text-[var(--muted)]">@{hub.owner.username}</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{hub.title}</h1>
+          {hub.description && <p className="text-sm text-[var(--muted)] mt-1 max-w-2xl">{hub.description}</p>}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {canEdit && (
+            <button
+              type="button"
+              onClick={togglePublic}
+              className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+            >
+              {hub.isPublic ? <Lock className="h-3.5 w-3.5" /> : <Globe className="h-3.5 w-3.5" />}
+              <span>{hub.isPublic ? "Chuyển riêng tư" : "Công khai"}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={copyShareUrl}
+            className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-[var(--done-text)]" /> : <Copy className="h-3.5 w-3.5" />}
+            <span>{copied ? "Đã copy" : "Chia sẻ"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={exportJson}
+            className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>JSON</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div
+        role="tablist"
+        aria-label="Workspace tabs"
+        className="inline-flex w-full sm:w-auto items-center justify-between sm:justify-start gap-0.5 rounded-full border border-[var(--border)] p-1 bg-[var(--surface-2)]"
+      >
+        {[
+          { id: "overview", label: "Tổng quan", icon: LayoutGrid },
+          { id: "schedule", label: "Lịch học", icon: CalendarClock },
+          { id: "curriculum", label: "Giáo án", icon: BookOpen },
+          { id: "quiz", label: `Trắc nghiệm (${hub.quizzes.length})`, icon: ClipboardCheck },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(t.id as typeof tab)}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-full px-2 sm:px-4 py-1.5 text-[11.5px] sm:text-xs font-semibold whitespace-nowrap cursor-pointer"
+              style={
+                active
+                  ? { background: "var(--surface)", color: "var(--text)", boxShadow: "var(--shadow-sm)" }
+                  : { color: "var(--muted)" }
+              }
+            >
+              <Icon className="h-3.5 w-3.5 hidden sm:inline" />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: OVERVIEW */}
+      {tab === "overview" && (
+        <div className="flex flex-col gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="surface-card p-4">
+              <div className="text-xs font-semibold text-[var(--muted)]">Chứng chỉ đạt</div>
+              <div className="text-2xl font-bold tabular mt-1">
+                {stats.passed}
+                <span className="text-sm text-[var(--muted)]">/{hub.exams.length}</span>
+              </div>
+            </div>
+            <div className="surface-card p-4">
+              <div className="text-xs font-semibold text-[var(--muted)]">Nhiệm vụ</div>
+              <div className="text-2xl font-bold tabular mt-1">
+                {stats.doneTasks}
+                <span className="text-sm text-[var(--muted)]">/{stats.totalTasks}</span>
+              </div>
+            </div>
+            <div className="surface-card p-4">
+              <div className="text-xs font-semibold text-[var(--muted)]">Giờ học</div>
+              <div className="text-2xl font-bold tabular mt-1">
+                {stats.doneHours}
+                <span className="text-sm text-[var(--muted)]">/{stats.totalHours}h</span>
+              </div>
+            </div>
+            <div className="surface-card p-4">
+              <div className="text-xs font-semibold text-[var(--muted)]">Tiến độ</div>
+              <div className="text-2xl font-bold tabular mt-1">{stats.pct}%</div>
+            </div>
+          </div>
+
+          {focusDay && focusDay.tasks.length > 0 && (
+            <section className="surface-card p-5 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-bold">Phiên học ưu tiên</h2>
+                  <span
+                    className="rounded-full px-2.5 py-0.5 text-xs font-bold tabular"
+                    style={{ background: "var(--today-soft)", color: "var(--today-text)" }}
+                  >
+                    {focusDay.date}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab("schedule")}
+                  className="text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  Xem toàn bộ lịch
+                </button>
+              </div>
+              <div className="flex flex-col gap-2">
+                {focusDay.tasks.map((task) => {
+                  const ex = examMap.get(task.examId);
+                  return (
+                    <label
+                      key={task.id}
+                      className="flex items-start gap-3 rounded-xl border border-[var(--border)] p-3 cursor-pointer"
+                      style={{ background: task.isDone ? "var(--done-bg)" : "var(--bg)" }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={task.isDone}
+                        disabled={!canEdit}
+                        onChange={(e) => toggleTask(task.id, e.target.checked)}
+                        className="mt-1 h-4 w-4 accent-[var(--accent)]"
+                      />
+                      <div className="min-w-0 flex-1 text-sm">
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold mr-2"
+                          style={{ background: `color-mix(in srgb, ${ex?.color || "#0F766E"} 15%, transparent)` }}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full" style={{ background: ex?.color || "#0F766E" }} />
+                          {ex?.tag || "EXAM"}
+                        </span>
+                        <span className={task.isDone ? "line-through text-[var(--muted)]" : ""}>{task.title}</span>
+                        <span className="text-xs text-[var(--muted)] ml-1.5 tabular">· {task.hours}h</span>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-bold tracking-tight">Lịch thi &amp; kết quả</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {hub.exams.map((ex) => {
+                const exTasks = hub.days.flatMap((d) => d.tasks).filter((t) => t.examId === ex.id);
+                const exDoneH = exTasks.filter((t) => t.isDone).reduce((s, t) => s + t.hours, 0);
+                const exTotalH = exTasks.reduce((s, t) => s + t.hours, 0);
+                const epct = exTotalH > 0 ? Math.round((exDoneH / exTotalH) * 100) : 0;
+
+                return (
+                  <article key={ex.id} className="surface-card p-5 flex flex-col gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 font-bold text-sm tabular">
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: ex.color }} />
+                        {ex.examDate}
+                      </span>
+                      <span className="rounded-full px-2 py-0.5 text-[11px] font-bold bg-[var(--surface-2)] text-[var(--muted)]">
+                        {ex.tag}
+                      </span>
+                    </div>
+                    <h3 className="text-[15.5px] font-bold leading-snug">{ex.name}</h3>
+                    <div className="text-xs text-[var(--muted)]">
+                      {ex.examTime ? `${ex.examTime} · ` : ""}
+                      {ex.mode === "center" ? "Tại trung tâm" : "Online"}
+                    </div>
+                    {ex.mapUrl && (
+                      <a
+                        href={ex.mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-start gap-1.5 text-xs font-semibold text-[var(--accent)] hover:underline"
+                      >
+                        <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <span>{ex.locationName || "Xem bản đồ điểm thi"}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0 mt-0.5" />
+                      </a>
+                    )}
+                    <div className="mt-auto pt-2 flex flex-col gap-2">
+                      <div className="h-1.5 rounded-full bg-[var(--surface-2)] overflow-hidden">
+                        <span className="block h-full" style={{ width: `${epct}%`, background: ex.color }} />
+                      </div>
+                      <div className="text-[11.5px] text-[var(--muted)] tabular">
+                        {epct}% · {Math.round(exDoneH * 10) / 10}/{Math.round(exTotalH * 10) / 10}h
+                      </div>
+                      {canEdit && (
+                        <select
+                          aria-label={`Kết quả ${ex.name}`}
+                          value={ex.result || ""}
+                          onChange={(e) => updateExamResult(ex.id, e.target.value)}
+                          className="input-field py-1.5 text-xs"
+                        >
+                          <option value="">Chưa thi</option>
+                          <option value="pass">Đạt</option>
+                          <option value="fail">Chưa đạt</option>
+                        </select>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* TAB 2: SCHEDULE */}
+      {tab === "schedule" && (
+        <div className="flex flex-col gap-4">
+          <div className="surface-card p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setExamFilter("all")}
+                className="rounded-full px-3 py-1 text-xs font-semibold border cursor-pointer"
+                style={
+                  examFilter === "all"
+                    ? { background: "var(--accent)", borderColor: "var(--accent)", color: "var(--accent-text)" }
+                    : { background: "var(--bg)", borderColor: "var(--border)", color: "var(--muted)" }
+                }
+              >
+                Tất cả ({hub.days.length} ngày)
+              </button>
+              {hub.exams.map((ex) => (
+                <button
+                  key={ex.id}
+                  type="button"
+                  onClick={() => setExamFilter(ex.id)}
+                  className="rounded-full px-3 py-1 text-xs font-semibold border cursor-pointer"
+                  style={
+                    examFilter === ex.id
+                      ? { background: "var(--accent)", borderColor: "var(--accent)", color: "var(--accent-text)" }
+                      : { background: "var(--bg)", borderColor: "var(--border)", color: "var(--muted)" }
+                  }
+                >
+                  {ex.tag}
+                </button>
+              ))}
+              <label className="inline-flex items-center gap-1.5 text-xs text-[var(--muted)] ml-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pendingOnly}
+                  onChange={(e) => setPendingOnly(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[var(--accent)]"
+                />
+                <span>Chưa xong</span>
+              </label>
+            </div>
+            {canEdit && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOpenAddTask(true)}
+                  className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Thêm task
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleReschedule}
+                  className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+                  <span>Tự động chia lại lịch</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-3">
+            {filteredDays.map((day) => {
+              if (day.dayType === "exam") {
+                const ex = day.examId ? examMap.get(day.examId) : null;
+                return (
+                  <div
+                    key={day.id}
+                    className="surface-card p-4 border-l-4 flex flex-col gap-1.5"
+                    style={{ borderLeftColor: ex?.color || "var(--accent)" }}
+                  >
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-bold">
+                      <span className="tabular">{day.date}</span>
+                      <span>· Ngày thi: {ex?.name}</span>
+                      {ex?.examTime && <span className="text-[var(--accent)]">({ex.examTime})</span>}
+                    </div>
+                    {ex?.mapUrl && (
+                      <a
+                        href={ex.mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
+                      >
+                        <MapPin className="h-3.5 w-3.5" />
+                        <span>{ex.locationName || "Xem bản đồ"}</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                );
+              }
+              if (day.dayType === "rest") {
+                return (
+                  <div key={day.id} className="rounded-xl bg-[var(--surface-2)] px-4 py-3 text-xs font-medium text-[var(--muted)]">
+                    <span className="font-bold tabular mr-2">{day.date}</span>
+                    Nghỉ · {day.restLabel}
+                  </div>
+                );
+              }
+              const visTasks = day.tasks.filter(
+                (t) => (examFilter === "all" || t.examId === examFilter) && (!pendingOnly || !t.isDone)
+              );
+              const dayHours = Math.round(visTasks.reduce((s, t) => s + t.hours, 0) * 10) / 10;
+
+              return (
+                <div key={day.id} className="surface-card p-4 grid grid-cols-1 sm:grid-cols-[110px_1fr] gap-3">
+                  <div>
+                    <div className="font-bold text-sm tabular">{day.date}</div>
+                    <span className="inline-block mt-1 rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--muted)] tabular">
+                      {dayHours}h
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {visTasks.map((t) => {
+                      const ex = examMap.get(t.examId);
+                      return (
+                        <label
+                          key={t.id}
+                          className="flex items-start gap-2.5 rounded-xl border border-[var(--border)] p-2.5 text-sm cursor-pointer"
+                          style={{ background: t.isDone ? "var(--done-bg)" : "var(--bg)" }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={t.isDone}
+                            disabled={!canEdit}
+                            onChange={(e) => toggleTask(t.id, e.target.checked)}
+                            className="mt-1 h-4 w-4 accent-[var(--accent)]"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <span
+                              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold mr-2"
+                              style={{ background: `color-mix(in srgb, ${ex?.color || "#0F766E"} 15%, transparent)` }}
+                            >
+                              {ex?.tag || "EXAM"}
+                            </span>
+                            <span className={t.isDone ? "line-through text-[var(--muted)]" : ""}>{t.title}</span>
+                            <span className="text-xs text-[var(--muted)] ml-1.5 tabular">· {t.hours}h</span>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: CURRICULUM */}
+      {tab === "curriculum" && (
+        <div className="flex flex-col gap-4">
+          {hub.domains.length === 0 ? (
+            <div className="surface-card p-8 text-center text-sm text-[var(--muted)]">
+              Chưa có domain giáo án nào.
+            </div>
+          ) : (
+            hub.domains.map((dom) => {
+              const ex = examMap.get(dom.examId);
+              const done = dom.lessons.filter((l) => l.done).length;
+              return (
+                <details key={dom.id} open className="clean-accordion surface-card overflow-hidden">
+                  <summary className="p-4 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: ex?.color || "var(--accent)" }} />
+                      <span className="text-xs font-bold text-[var(--muted)] shrink-0">{ex?.tag}</span>
+                      <span className="font-bold text-sm truncate">{dom.title}</span>
+                    </div>
+                    <span className="text-xs font-bold tabular text-[var(--muted)] shrink-0">
+                      {done}/{dom.lessons.length}
+                    </span>
+                  </summary>
+                  <div className="px-4 pb-4 pt-2 border-t border-[var(--border)] flex flex-col gap-3">
+                    {dom.resourceUrl && (
+                      <a
+                        href={dom.resourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
+                      >
+                        <span>{dom.resourceLabel || "Mở tài liệu chính thức"}</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {dom.lessons.map((lesson) => (
+                        <label
+                          key={lesson.id}
+                          className="flex items-start gap-2 rounded-lg p-2 text-xs sm:text-sm cursor-pointer hover:bg-[var(--surface-2)]"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={lesson.done}
+                            disabled={!canEdit}
+                            onChange={(e) => toggleLesson(dom.id, lesson.id, e.target.checked)}
+                            className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                          />
+                          <span className={lesson.done ? "line-through text-[var(--muted)]" : ""}>{lesson.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                    {dom.labDescription && (
+                      <div className="rounded-lg bg-[var(--surface-2)] p-3 text-xs text-[var(--muted)]">
+                        <strong className="text-[var(--text)]">Lab / Thực hành:</strong> {dom.labDescription}
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-[var(--muted)]">Ghi chú cá nhân</label>
+                      <textarea
+                        rows={2}
+                        defaultValue={dom.note}
+                        disabled={!canEdit}
+                        onBlur={(e) => saveNote(dom.id, e.target.value)}
+                        placeholder="Ghi nhớ nhanh, lỗi thường gặp..."
+                        className="input-field text-xs"
+                      />
+                    </div>
+                  </div>
+                </details>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: QUIZ */}
+      {tab === "quiz" && (
+        <div className="flex flex-col gap-4">
+          {hub.quizzes.length > 1 && (
+            <div className="flex flex-wrap gap-2">
+              {hub.quizzes.map((q, i) => (
+                <button
+                  key={q.bank.id}
+                  type="button"
+                  onClick={() => setActiveQuizIdx(i)}
+                  className="rounded-full px-3 py-1.5 text-xs font-semibold border cursor-pointer"
+                  style={
+                    activeQuizIdx === i
+                      ? { background: "var(--accent)", borderColor: "var(--accent)", color: "var(--accent-text)" }
+                      : { background: "var(--bg)", borderColor: "var(--border)", color: "var(--muted)" }
+                  }
+                >
+                  {q.bank.title} ({q.bank.questions.length} câu)
+                </button>
+              ))}
+            </div>
+          )}
+
+          {hub.quizzes.length === 0 ? (
+            <div className="surface-card p-8 text-center text-sm text-[var(--muted)] flex flex-col items-center gap-3">
+              <p>Hub này chưa có bộ đề trắc nghiệm nào. Khi tạo Hub mới hoặc dùng Template có đề DP-700, bộ đề sẽ tự hiện ở đây.</p>
+            </div>
+          ) : (
+            <QuizRunner
+              quiz={hub.quizzes[Math.min(activeQuizIdx, hub.quizzes.length - 1)]}
+              hubId={hub.id}
+              canEdit={canEdit}
+              isLoggedIn={isLoggedIn}
+              onQuizImported={(newBank: QuizBank) => {
+                setHub((prev) => ({
+                  ...prev,
+                  quizzes: [...prev.quizzes, { bank: newBank, progress: null }],
+                }));
+                setActiveQuizIdx(hub.quizzes.length);
+              }}
+            />
+          )}
+        </div>
+      )}
+
+      <Modal
+        open={openAddTask}
+        onClose={() => setOpenAddTask(false)}
+        title="Thêm nhiệm vụ thủ công"
+      >
+        <form onSubmit={handleAddTask} className="flex flex-col gap-3">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--muted)]">
+            Ngày học
+            <input type="date" required value={taskDate} onChange={(e) => setTaskDate(e.target.value)} className="input-field" />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--muted)]">
+            Kỳ thi
+            <select value={taskExamId} onChange={(e) => setTaskExamId(e.target.value)} className="input-field">
+              {hub.exams.map((ex) => (
+                <option key={ex.id} value={ex.id}>
+                  {ex.tag} — {ex.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--muted)]">
+            Nội dung nhiệm vụ
+            <input
+              required
+              value={taskTitle}
+              onChange={(e) => setTaskTitle(e.target.value)}
+              placeholder="VD: Làm đề Mock #2 không tra tài liệu"
+              className="input-field"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--muted)]">
+            Thời lượng (giờ)
+            <input
+              type="number"
+              step="0.5"
+              min="0.5"
+              max="12"
+              required
+              value={taskHours}
+              onChange={(e) => setTaskHours(Number(e.target.value))}
+              className="input-field tabular"
+            />
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setOpenAddTask(false)} className="btn-secondary rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer">
+              Hủy
+            </button>
+            <button type="submit" className="btn-primary rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer">
+              Lưu nhiệm vụ
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

@@ -1,0 +1,99 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { BookOpen, LayoutDashboard, Library, ShieldCheck, UserCircle2 } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import type { Profile } from "@/types/domain";
+
+interface NavbarProps {
+  user: Profile | null;
+  isLocalPreview: boolean;
+}
+
+export function Navbar({ user, isLocalPreview }: NavbarProps) {
+  const pathname = usePathname();
+
+  const navItems = [
+    { href: "/dashboard", label: "Hub của tôi", icon: LayoutDashboard },
+    { href: "/templates", label: "Template", icon: Library },
+    ...(user?.role === "admin"
+      ? [{ href: "/admin", label: "Admin", icon: ShieldCheck }]
+      : []),
+  ];
+
+  return (
+    <header
+      className="sticky top-0 z-40 border-b border-[var(--border)] backdrop-blur-md"
+      style={{ background: "var(--topbar-bg)" }}
+    >
+      <div className="max-w-[1140px] mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-2 sm:gap-4">
+        <Link href="/" className="inline-flex items-center gap-2.5 shrink-0 font-bold text-[15px] tracking-tight text-[var(--text)]">
+          <span
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border"
+            style={{
+              background: "var(--accent-soft)",
+              color: "var(--accent)",
+              borderColor: "color-mix(in srgb, var(--accent) 25%, transparent)",
+            }}
+          >
+            <BookOpen className="h-4 w-4" strokeWidth={1.8} />
+          </span>
+          <span className="hidden sm:inline">Study Hub Studio</span>
+          <span className="sm:hidden">StudyHub</span>
+        </Link>
+
+        <nav
+          aria-label="Điều hướng chính"
+          className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border)] p-1"
+          style={{ background: "var(--surface-2)" }}
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-colors"
+                style={
+                  active
+                    ? {
+                        background: "var(--surface)",
+                        color: "var(--text)",
+                        boxShadow: "var(--shadow-sm)",
+                      }
+                    : { color: "var(--muted)" }
+                }
+              >
+                <Icon className="h-3.5 w-3.5 hidden sm:inline" strokeWidth={1.7} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {user ? (
+            <Link
+              href="/login"
+              title={`${user.displayName} (${user.role})${isLocalPreview ? " · Local Preview" : ""}`}
+              className="btn-secondary inline-flex items-center gap-1.5 h-9 rounded-xl px-2.5 sm:px-3 text-xs font-semibold text-[var(--text)]"
+            >
+              <UserCircle2 className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.7} />
+              <span className="hidden md:inline max-w-[110px] truncate">{user.displayName}</span>
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className="btn-primary inline-flex items-center h-9 rounded-xl px-3 text-xs font-semibold whitespace-nowrap"
+            >
+              Đăng nhập
+            </Link>
+          )}
+          <ThemeToggle />
+        </div>
+      </div>
+    </header>
+  );
+}

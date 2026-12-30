@@ -1,0 +1,1133 @@
+{
+  "meta": {
+    "title": "DP-700 Practice Quiz · Microsoft Fabric Data Engineer Associate",
+    "playlistUrl": "https://youtube.com/playlist?list=PLyfjTzhI4a_IGroi-227fu7xmhcSwIwaG",
+    "channel": "Rudix",
+    "totalPlaylistVideos": 101,
+    "uniqueVideos": 65,
+    "uniqueQuestions": 55,
+    "updatedAt": "2026-12-30"
+  },
+  "caseStudies": {
+    "CS1": {
+      "id": "CS1",
+      "title": "Case Study 1 — Contoso, Ltd. (Marketing Analytics Migration)",
+      "sections": [
+        {
+          "heading": "Bối cảnh & nhân sự IT",
+          "body": "Contoso, Ltd. là công ty bán lẻ trực tuyến muốn hiện đại hóa nền tảng phân tích bằng Microsoft Fabric (bắt đầu với marketing analytics). Đội Data Engineers phụ trách ingest/transform/load bằng Python hoặc SQL. Đội Data Analysts truy vấn dữ liệu, xây semantic model và báo cáo bằng Power Query và T-SQL."
+        },
+        {
+          "heading": "Môi trường hiện tại",
+          "body": "Fabric: Có capacity F64 tên Cap1; 2 workspace (WorkspaceA, WorkspaceB) đang ở chế độ Pro license. Hệ thống nguồn: POS1 (SQL Server trên Azure VM cùng tenant Entra, nằm trong private VNet chặn public access) và MAR1 (ứng dụng SaaS marketing gồm 7 entity qua REST API, mỗi entity 1 endpoint riêng, thường gặp lỗi kết nối tạm thời / transient errors). Ngoài ra có dữ liệu email lưu trong Amazon S3."
+        },
+        {
+          "heading": "Yêu cầu kỹ thuật & bảo mật",
+          "body": "Lakehouse1 lưu raw & cleansed (bronze/silver); Lakehouse2 phục vụ dimensional model (gold). Tuân thủ medallion architecture: từng layer phải nạp xong hoàn toàn trước khi sang layer tiếp theo; lỗi thì gửi email cho Data Engineers; import đồng thời khi có thể. Dữ liệu Amazon S3 phải giảm tối đa egress cost và không lưu bản sao raw trong lakehouse. Ingestion phải source-controlled trên Azure Repos (trong WorkspaceA), dữ liệu vào bronze ở định dạng Delta, tối thiểu hóa công sức dev, tự retry khi lỗi kết nối. Xóa file cũ không còn tham chiếu bởi Delta log mỗi tuần. Bảo mật: Data Engineers có read/write toàn bộ (gồm file gốc); Data Analysts chỉ được đọc bảng Delta ở gold layer, không được xem bronze/silver và không dùng Spark."
+        },
+        {
+          "heading": "Yêu cầu chuyển đổi dữ liệu (Product Dimension)",
+          "body": "Trong dữ liệu sản phẩm từ POS1, ProductID là duy nhất. Bảng dimension Product ở gold layer chỉ chứa sản phẩm đang hoạt động (IsActive = 1). Các category và subcategory không gán cho sản phẩm nào thì không có giá trị phân tích và phải bị loại bỏ."
+        }
+      ]
+    }
+  },
+  "questions": [
+    {
+      "id": "CS1-Q1",
+      "label": "CS1 · Q1",
+      "source": "case_study",
+      "caseStudy": "CS1",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "You need to ensure that the data analysts can access the gold layer lakehouse. What should you do?",
+      "options": {
+        "A": "Add the DataAnalysts group to the Viewer role for WorkspaceA.",
+        "B": "Share the lakehouse with the DataAnalysts group and grant the Build reports on the default semantic model permission.",
+        "C": "Share the lakehouse with the DataAnalysts group and grant the Read all SQL Endpoint data permission.",
+        "D": "Share the lakehouse with the DataAnalysts group and grant the Read all Apache Spark permission."
+      },
+      "answer": [
+        "C"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=Kr8EudQQ28E",
+      "videoNote": "Case Study 1 Q1 (trùng Short Q1 & Q54)",
+      "explanation": "C đúng vì chia sẻ trực tiếp lakehouse gold layer với quyền 'Read all SQL endpoint data' chỉ cấp quyền đọc T-SQL lên bảng Delta ở gold layer, không lộ bronze/silver và không cấp quyền Spark. A quá rộng (thấy toàn bộ item trong WorkspaceA). B chỉ hỗ trợ tạo report từ semantic model mặc định, không đảm bảo quyền truy vấn T-SQL trực tiếp. D cấp quyền đọc Spark, trái yêu cầu."
+    },
+    {
+      "id": "CS1-Q2",
+      "label": "CS1 · Q2",
+      "source": "case_study",
+      "caseStudy": "CS1",
+      "domain": "ingest",
+      "questionType": "multi",
+      "question": "You need to populate the MAR1 data in the bronze layer. Which two types of activities should you include in the pipeline? (Each correct answer presents part of the solution.)",
+      "options": {
+        "A": "ForEach",
+        "B": "Copy data",
+        "C": "WebHook",
+        "D": "Stored procedure"
+      },
+      "answer": [
+        "A",
+        "B"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=Kr8EudQQ28E",
+      "videoNote": "Case Study 1 Q2 (trùng Short Q2)",
+      "explanation": "A và B đúng: MAR1 có 7 REST API endpoint riêng biệt nên dùng ForEach để lặp song song qua từng endpoint, và dùng Copy data bên trong để kéo dữ liệu thẳng về định dạng Delta ở bronze layer (tối thiểu hóa công sức dev). WebHook dùng gọi dịch vụ ngoài theo callback, còn Stored procedure dành cho nguồn SQL (như POS1)."
+    },
+    {
+      "id": "CS1-Q3",
+      "label": "CS1 · Q3",
+      "source": "case_study",
+      "caseStudy": "CS1",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "You need to recommend a solution to resolve the MAR1 connectivity issues. The solution must minimize development effort. What should you recommend?",
+      "options": {
+        "A": "Configure retries for the Copy data activity.",
+        "B": "Configure Fault tolerance for the Copy data activity.",
+        "C": "Add a ForEach activity to the data pipeline.",
+        "D": "Call a notebook from the data pipeline."
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=Kr8EudQQ28E",
+      "videoNote": "Case Study 1 Q3 (trùng Short Q3)",
+      "explanation": "A đúng vì chính sách Retry có sẵn trong Copy data activity tự động thử kết nối lại khi gặp lỗi mạng/kết nối tạm thời (transient errors) mà không cần viết thêm code. Fault tolerance (B) chỉ xử lý lỗi cấp dòng (bad rows), không giải quyết lỗi mất kết nối. Notebook (D) tăng công sức phát triển."
+    },
+    {
+      "id": "CS1-Q4",
+      "label": "CS1 · Q4",
+      "source": "case_study",
+      "caseStudy": "CS1",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "You need to ensure that usage of the data in the Amazon S3 bucket meets the technical requirements. What should you do?",
+      "options": {
+        "A": "Create a workspace identity and enable high concurrency for the notebooks.",
+        "B": "Create a shortcut and ensure that caching is disabled for the workspace.",
+        "C": "Create a workspace identity and use the identity in a data pipeline.",
+        "D": "Create a shortcut and ensure that caching is enabled for the workspace."
+      },
+      "answer": [
+        "B"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=Kr8EudQQ28E",
+      "videoNote": "Case Study 1 Q4 (trùng Short Q4)",
+      "explanation": "B đúng vì yêu cầu đề bài nêu rõ không được lưu bản sao dữ liệu raw từ Amazon S3 trong lakehouse. OneLake shortcut cho phép truy cập trực tiếp không copy dữ liệu, và tắt shortcut caching ngăn Fabric lưu bản cache cục bộ. (Lưu ý thực tế: trong nhiều bài toán giảm egress cost sẽ bật caching, nhưng đề Case Study này ràng buộc cứng 'prevent saving a copy of the raw data', nên phải chọn tắt cache.)"
+    },
+    {
+      "id": "CS1-Q5",
+      "label": "CS1 · Q5",
+      "source": "case_study",
+      "caseStudy": "CS1",
+      "domain": "implement",
+      "questionType": "multi",
+      "question": "You need to ensure that WorkspaceA can be configured for source control. Which two actions should you perform?",
+      "options": {
+        "A": "Assign WorkspaceA to Cap1.",
+        "B": "From Tenant settings, set 'Users can synchronize workspace items with their Git repositories' to Enabled.",
+        "C": "Configure WorkspaceA to use a Premium Per User (PPU) license.",
+        "D": "From Tenant settings, set 'Users can sync workspace items with GitHub repositories' to Enabled."
+      },
+      "answer": [
+        "A",
+        "B"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=Kr8EudQQ28E",
+      "videoNote": "Case Study 1 Q5 (trùng Short Q5)",
+      "explanation": "A và B đúng: Git integration trong Fabric yêu cầu workspace chạy trên Fabric capacity (Cap1 - F64) thay vì Pro license, đồng thời Tenant setting 'Users can synchronize workspace items with their Git repositories' phải được bật. PPU (C) không hỗ trợ Git integration đầy đủ của Fabric, và Contoso dùng Azure Repos chứ không phải GitHub (D)."
+    },
+    {
+      "id": "CS1-Q6",
+      "label": "CS1 · Q6",
+      "source": "case_study",
+      "caseStudy": "CS1",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "You need to create the product dimension in the gold layer (only active products with IsActive = 1, omitting unassigned categories and subcategories). Which Apache Spark SQL JOIN pattern correctly completes the query?",
+      "code": "SELECT ProductID, ProductNumber, ProductName, ModelName,\n       SubCategoryName, CategoryName\nFROM ContosoLake.Products p\n[JOIN 1] ContosoLake.ProductSubCategories s ON p.SubCategoryID = s.SubCategoryID\n[JOIN 2] ContosoLake.ProductCategories c ON c.CategoryID = s.CategoryID\nWHERE IsActive = 1;",
+      "options": {
+        "A": "INNER JOIN ... INNER JOIN ...",
+        "B": "LEFT JOIN ... LEFT JOIN ...",
+        "C": "RIGHT JOIN ... RIGHT JOIN ...",
+        "D": "FULL OUTER JOIN ... FULL OUTER JOIN ..."
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=Kr8EudQQ28E",
+      "videoNote": "Case Study 1 Q6 (trùng Short Q49)",
+      "explanation": "A đúng: Yêu cầu loại bỏ các category và subcategory không gán cho sản phẩm nào và chỉ giữ sản phẩm đang hoạt động (IsActive = 1). INNER JOIN ở cả hai phép nối sẽ tự động lọc bỏ các category/subcategory không khớp với bảng Products."
+    },
+    {
+      "id": "Q06",
+      "label": "Q6",
+      "source": "both",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "You have a Fabric workspace and semi-structured data. You need to read the data by using T-SQL, KQL, and Apache Spark. The data will only be written by using Spark. What should you use to store the data?",
+      "options": {
+        "A": "A lakehouse",
+        "B": "An eventhouse",
+        "C": "A datamart",
+        "D": "A warehouse"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=4V9ioMkrEAo",
+      "videoNote": "Short Q6 & Video Q1-10 (có Justification)",
+      "explanation": "A đúng: Lakehouse là item duy nhất trong Fabric hỗ trợ ghi bằng Apache Spark cho dữ liệu bán cấu trúc (Delta/Parquet) và đọc đa engine: T-SQL (qua SQL analytics endpoint), Spark, và KQL (qua OneLake shortcut vào Eventhouse/KQL DB)."
+    },
+    {
+      "id": "Q07",
+      "label": "Q7",
+      "source": "both",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "You have a Fabric F32 capacity containing a warehouse named DW1 modeled with MD5 hash surrogate keys. A single fact table grew from 200M to 500M rows. Direct Lake Power BI reports show degraded performance and visual errors. You need the best query performance while minimizing operational costs. What should you do?",
+      "options": {
+        "A": "Change the MD5 hash to SHA256.",
+        "B": "Increase the capacity.",
+        "C": "Enable V-Order.",
+        "D": "Modify the surrogate keys to use a different data type.",
+        "E": "Create views."
+      },
+      "answer": [
+        "D"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=0kA0UUhYCvU",
+      "videoNote": "Short Q7 & Video Q1-10",
+      "explanation": "D đúng: Khóa thay thế dạng chuỗi hash MD5 (varchar) có cardinality cực lớn, tốn nhiều bộ nhớ nén dictionary trong Direct Lake trên capacity F32 (dễ rơi vào lỗi/fallback khi bảng lên 500M dòng). Chuyển sang kiểu số nguyên (INT/BIGINT) giúp tối ưu tốc độ truy vấn và nén bộ nhớ tốt nhất mà không cần nâng capacity (giảm chi phí). SHA256 còn dài hơn MD5."
+    },
+    {
+      "id": "Q08",
+      "label": "Q8",
+      "source": "both",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "Workspace1 contains Pipeline1 and Lakehouse1. A deployment pipeline deployPipeline1 deploys Workspace1 to Workspace2. You add Folder1 in Workspace1 and move Pipeline1 into Folder1, then deploy Workspace1 to Workspace2. What occurs to Workspace2?",
+      "options": {
+        "A": "Folder1 is created, Pipeline1 moves to Folder1, and Lakehouse1 is deployed.",
+        "B": "Only Pipeline1 and Lakehouse1 are deployed.",
+        "C": "Folder1 is created, and Pipeline1 and Lakehouse1 move to Folder1.",
+        "D": "Only Folder1 is created and Pipeline1 moves to Folder1."
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=3BeADvjxmyQ",
+      "videoNote": "Short Q8 & Video Q1-10 (có Justification)",
+      "explanation": "A đúng: Deployment pipeline trong Fabric đồng bộ cả cấu trúc thư mục (folder hierarchy) lẫn item. Do đó Folder1 được tạo ở Workspace2, Pipeline1 chuyển vào Folder1, còn Lakehouse1 vẫn được deploy ở thư mục gốc như trong Workspace1."
+    },
+    {
+      "id": "Q09",
+      "label": "Q9",
+      "source": "both",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "Workspace1 contains a Power BI report (Report1), a Power BI dashboard (Dashboard1), a semantic model (Model1), and a lakehouse (Lakehouse1). Which items can you endorse in Fabric?",
+      "options": {
+        "A": "Lakehouse1, Model1, and Dashboard1 only",
+        "B": "Lakehouse1, Model1, Report1, and Dashboard1",
+        "C": "Report1 and Dashboard1 only",
+        "D": "Model1, Report1, and Dashboard1 only",
+        "E": "Lakehouse1, Model1, and Report1 only"
+      },
+      "answer": [
+        "E"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=bHfPRqBCARE",
+      "videoNote": "Short Q9 & Video Q1-10",
+      "explanation": "E đúng theo Microsoft Learn hiện hành: Trong Fabric, Lakehouse và Semantic model hỗ trợ cả 3 mức (Promoted, Certified, Master data), Report hỗ trợ Promoted & Certified, còn Power BI Dashboard KHÔNG thể endorse. (Lưu ý kiểm chứng: mũi tên đỏ trên video Short chỉ nhầm vào D do nhầm lẫn của slide AI.)"
+    },
+    {
+      "id": "Q10",
+      "label": "Q10",
+      "source": "both",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "Workspace1 contains Lakehouse1, a data pipeline, a notebook, and Power BI reports. User1 needs SQL read access to tables in Lakehouse1, must NOT use Spark to query underlying files, and must NOT access other items in Workspace1. What should you do?",
+      "options": {
+        "A": "Share Lakehouse1 with User1 directly and select Read all SQL endpoint data.",
+        "B": "Assign User1 the Viewer role for Workspace1. Share Lakehouse1 with User1 and select Read all SQL endpoint data.",
+        "C": "Share Lakehouse1 with User1 directly and select Build reports on the default semantic model.",
+        "D": "Assign User1 the Member role for Workspace1. Share Lakehouse1 with User1 and select Read all SQL endpoint data."
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=CRUnSnqTGrc",
+      "videoNote": "Short Q10 & Video Q1-10 (có Justification)",
+      "explanation": "A đúng: Chia sẻ trực tiếp Lakehouse1 kèm quyền 'Read all SQL endpoint data' chỉ cho User1 đọc bảng qua SQL endpoint mà không thấy các item khác trong workspace và không dùng được Spark. Gán Viewer/Member ở cấp workspace (B, D) đều làm lộ item khác."
+    },
+    {
+      "id": "Q11",
+      "label": "Q11",
+      "source": "both",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "You are implementing a medallion architecture in a Fabric lakehouse. A dimension table has columns: ID, CustomerCode, CustomerName, CustomerAddress, CustomerLocation, ValidFrom, ValidTo. You need to analyze historical sales by customer location at the time of each sale. Which SCD type should you use?",
+      "options": {
+        "A": "Type 1",
+        "B": "Type 2",
+        "C": "Type 0",
+        "D": "Type 3"
+      },
+      "answer": [
+        "B"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=pJ52yBDoi5M",
+      "videoNote": "Short Q11 & Video Q1-10 (có Justification)",
+      "explanation": "B đúng: SCD Type 2 tạo dòng mới mỗi khi thuộc tính thay đổi và dùng ValidFrom / ValidTo để theo dõi khoảng thời gian hiệu lực, cho phép join chính xác địa chỉ khách hàng tại thời điểm phát sinh giao dịch. Type 1 ghi đè mất lịch sử; Type 3 chỉ lưu giá trị hiện tại và 1 giá trị trước đó."
+    },
+    {
+      "id": "Q12",
+      "label": "Q12",
+      "source": "both",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "You have a Real-Time Intelligence solution and an eventhouse. Users cannot see eventhouse data from OneLake file explorer. You enable OneLake availability for the eventhouse (KQL database). What will be copied to OneLake?",
+      "options": {
+        "A": "Only data added to new databases added to the eventhouse",
+        "B": "Only the existing data in the eventhouse",
+        "C": "No data",
+        "D": "Both new data and existing data in the eventhouse",
+        "E": "Only new data added to the eventhouse"
+      },
+      "answer": [
+        "D"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=ydXDgOwouJc",
+      "videoNote": "Trùng Short Q12, Q56 & Video Q1-10 Q8",
+      "explanation": "D đúng theo Microsoft Learn hiện hành (và mũi tên trên cả Short Q12 & Q56): Khi bật OneLake availability ở cấp KQL database kèm tùy chọn 'Apply to existing tables', Fabric sẽ backfill cả dữ liệu lịch sử hiện có (trong phạm vi retention policy) lẫn đồng bộ liên tục dữ liệu mới vào OneLake dưới dạng Delta. (Lưu ý kiểm chứng: slide Justification cũ trong video Q1-10 ghi E là thông tin lỗi thời.)"
+    },
+    {
+      "id": "Q13",
+      "label": "Q13",
+      "source": "both",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "A GCS container contains: ProductFile.parquet (8MB), StoreFile.json (500MB), TripsFile.csv (99MB). Workspace1 has shortcut caching enabled. Lakehouse1 shortcuts last accessed: Products (12 hours ago), Stores (4 hours ago), TripsFile (48 hours ago). Which shortcuts will retrieve data from the cache?",
+      "options": {
+        "A": "Stores only",
+        "B": "Products only",
+        "C": "Stores and Products only",
+        "D": "Products, Stores, and Trips",
+        "E": "Trips only"
+      },
+      "answer": [
+        "C"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=2HZVMV1Edbw",
+      "videoNote": "Short Q13 & Video Q1-10 Q9",
+      "explanation": "C đúng: Shortcut caching trong Fabric lưu file kích thước < 1 GB và giữ trong cache nếu được truy cập trong vòng 24 giờ gần nhất. ProductFile (8MB, 12h trước) và StoreFile (500MB, 4h trước) đều thỏa mãn; TripsFile (48h trước) đã hết hạn cache nên phải đọc lại từ GCS."
+    },
+    {
+      "id": "Q14",
+      "label": "Q14",
+      "source": "shorts",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "Workspace1 contains an Apache Spark job definition named Job1. An Azure SQL database named Source1 has public internet access disabled. You need to ensure Job1 can access data in Source1. What should you create?",
+      "options": {
+        "A": "An on-premises data gateway",
+        "B": "A managed private endpoint",
+        "C": "An integration runtime",
+        "D": "A data management gateway"
+      },
+      "answer": [
+        "B"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=g8xlrbd5qLU",
+      "videoNote": "Trùng Short Q14 & Q19",
+      "explanation": "B đúng: Managed private endpoint trong Fabric cho phép Spark workloads (notebooks, Spark job definitions) kết nối an toàn tới nguồn Azure có private endpoint / chặn public internet (như Azure SQL DB) thông qua mạng xương sống Azure."
+    },
+    {
+      "id": "Q15",
+      "label": "Q15",
+      "source": "shorts",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "Warehouse1 is loaded daily via pipelines and stored procedures and is taking longer than expected. You need to monitor Warehouse1 to identify the names of users that are actively running queries. Which view should you use?",
+      "options": {
+        "A": "sys.dm_exec_connections",
+        "B": "sys.dm_exec_requests",
+        "C": "queryinsights.long_running_queries",
+        "D": "queryinsights.frequently_run_queries",
+        "E": "sys.dm_exec_sessions"
+      },
+      "answer": [
+        "E"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=9mz8ighhj58",
+      "videoNote": "Trùng Short Q15 & Q20",
+      "explanation": "E đúng: DMV sys.dm_exec_sessions chứa cột login_name giúp xác định tên người dùng của các session đang kết nối/chạy truy vấn. Thực tế thường JOIN sys.dm_exec_sessions với sys.dm_exec_requests để lọc các truy vấn đang chạy (status = 'running'). queryinsights.* dành cho lịch sử truy vấn đã hoàn tất."
+    },
+    {
+      "id": "Q16",
+      "label": "Q16",
+      "source": "both",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "An eventstream named EventStream1 outputs events to a Delta table in a lakehouse. You need to remove files that are older than seven days and are no longer in use. Which command should you run?",
+      "options": {
+        "A": "VACUUM",
+        "B": "COMPUTE",
+        "C": "OPTIMIZE",
+        "D": "CLONE"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=RcdaXH6o6mA",
+      "videoNote": "Trùng Short Q16, Q21 & Video Q1-10 Q1 (có Justification)",
+      "explanation": "A đúng: Lệnh VACUUM trong Delta Lake xóa vật lý các file dữ liệu không còn được tham chiếu bởi transaction log và đã quá ngưỡng retention (mặc định 7 ngày = 168 giờ). OPTIMIZE chỉ gộp file nhỏ thành file lớn."
+    },
+    {
+      "id": "Q17",
+      "label": "Q17",
+      "source": "shorts",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "Notebook1 reads data from Table1, transforms it, and writes to Table2 using a merge operation. You need to consolidate the underlying Parquet files in Table1. Which command should you run?",
+      "options": {
+        "A": "VACUUM",
+        "B": "BROADCAST",
+        "C": "OPTIMIZE",
+        "D": "CACHE"
+      },
+      "answer": [
+        "C"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=U2Lp-BrbNr0",
+      "videoNote": "Trùng Short Q17 & Q22",
+      "explanation": "C đúng: Lệnh OPTIMIZE thực hiện bin-packing / compaction để gộp nhiều file Parquet nhỏ trong bảng Delta thành ít file lớn hơn, giảm chi phí đọc metadata và tăng tốc truy vấn (đặc biệt cho Direct Lake và Spark)."
+    },
+    {
+      "id": "Q18",
+      "label": "Q18",
+      "source": "both",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "Workspace1 is connected to the main branch of a Git repo. You create feature1, modify Lakehouse1, and merge feature1 into main. You need to ensure the changes are available in Workspace1 while minimizing changes. What should you do?",
+      "options": {
+        "A": "From Workspace1, select Source control, and then select Updates.",
+        "B": "Switch Workspace1 to the feature1 branch and refresh the workspace.",
+        "C": "Disconnect Workspace1 from the Git repository and reconnect to main.",
+        "D": "From Workspace1, select Source control, and then select Commit."
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=Opuxuh-CTF8",
+      "videoNote": "Short Q18 & Video Q1-10 Q10",
+      "explanation": "A đúng: Khi thay đổi đã merge vào branch main trên Git remote, vào Source control → chọn tab Updates để kéo (sync) các thay đổi mới nhất từ Git về Workspace1. Commit (D) là đẩy thay đổi từ workspace lên Git."
+    },
+    {
+      "id": "Q23",
+      "label": "Q23",
+      "source": "shorts",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "You have five Fabric workspaces. You are monitoring the execution of items by using Monitoring hub. You need to identify in which workspace a specific item runs. Which column should you view in Monitoring hub?",
+      "options": {
+        "A": "Start time",
+        "B": "Capacity",
+        "C": "Activity name",
+        "D": "Submitter",
+        "E": "Location"
+      },
+      "answer": [
+        "E"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=xhF4S_stEaY",
+      "explanation": "E đúng: Trong Fabric Monitoring hub, cột Location hiển thị tên workspace nơi item/activity đó đang hoặc đã thực thi."
+    },
+    {
+      "id": "Q24",
+      "label": "Q24",
+      "source": "shorts",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "DW1 is loaded by using Notebook1. You need to identify which version of Delta was used when Notebook1 was executed. What should you use?",
+      "options": {
+        "A": "Real-Time hub",
+        "B": "OneLake data hub",
+        "C": "The Admin monitoring workspace",
+        "D": "Fabric Monitor",
+        "E": "The Microsoft Fabric Capacity Metrics app"
+      },
+      "answer": [
+        "D"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=bRzLVvwPEaY",
+      "explanation": "D đúng: Fabric Monitor (Monitoring hub) cho phép mở lịch sử chạy Spark của Notebook1 (Spark History Server / session details & environment) để xem phiên bản runtime và thư viện Delta đã dùng khi thực thi."
+    },
+    {
+      "id": "Q25",
+      "label": "Q25",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "You have a Fabric workspace that contains a semantic model named Model1. You need to dynamically execute and monitor the refresh progress of Model1. What should you use?",
+      "options": {
+        "A": "Dynamic management views in SSMS",
+        "B": "Monitoring hub",
+        "C": "Dynamic management views in Azure Data Studio",
+        "D": "A semantic link in a notebook"
+      },
+      "answer": [
+        "D"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=6u2LasfIQbI",
+      "explanation": "D đúng: Semantic Link (thư viện sempy.fabric trong Fabric notebook) hỗ trợ cả kích hoạt refresh động lẫn theo dõi tiến trình/lịch sử refresh của semantic model bằng code Python (ví dụ fabric.refresh_dataset()). Monitoring hub (B) chỉ xem được mà không kích hoạt động."
+    },
+    {
+      "id": "Q26",
+      "label": "Q26",
+      "source": "shorts",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "Workspace1 contains DW1 and Pipeline1. User3 needs to view all items in Workspace1 and update tables in DW1 (least privilege). You already assigned the appropriate object-level permissions on DW1. Which workspace role should you assign to User3?",
+      "options": {
+        "A": "Admin",
+        "B": "Member",
+        "C": "Viewer",
+        "D": "Contributor"
+      },
+      "answer": [
+        "C"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=RhB9-tOAv98",
+      "explanation": "C đúng: Role Viewer đủ để User3 xem toàn bộ item trong Workspace1 (tuân thủ least privilege), còn quyền ghi/update bảng trong DW1 đã được cấp riêng qua object-level permissions (GRANT INSERT/UPDATE...) trên DW1."
+    },
+    {
+      "id": "Q27",
+      "label": "Q27",
+      "source": "shorts",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "Your company wants a user to: create a new domain for sales, create two subdomains (east and west), and assign Workspace1 and Workspace2 to those subdomains (least privilege). Which role should you assign?",
+      "options": {
+        "A": "Workspace Admin",
+        "B": "Domain admin",
+        "C": "Domain contributor",
+        "D": "Fabric admin"
+      },
+      "answer": [
+        "B"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=iNdZTcb4yjw",
+      "explanation": "B đúng: Theo đáp án câu hỏi exam, Domain admin quản lý domain/subdomain và gán workspace vào domain được giao. (Lưu ý kiểm chứng thực tế: để TẠO mới hoàn toàn một top-level domain lần đầu tiên thì cần quyền Fabric admin, sau đó mới ủy quyền cho Domain admin tạo subdomain và gán workspace.)"
+    },
+    {
+      "id": "Q28",
+      "label": "Q28",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "Eventstream1 processes thermal sensor data and stores it in a lakehouse. You need to modify Eventstream1 to include the standard deviation of the temperature. Which transform operator should you include?",
+      "options": {
+        "A": "Expand",
+        "B": "Group by",
+        "C": "Union",
+        "D": "Aggregate"
+      },
+      "answer": [
+        "D"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=HeNc7WBPQ-0",
+      "explanation": "D đúng: Toán tử Aggregate trong Eventstream event processing cho phép tính các hàm thống kê như AVG, SUM, MIN, MAX, COUNT, STDEV (standard deviation) trên luồng dữ liệu. Group by chỉ áp dụng khi cần gom nhóm theo key kèm aggregation."
+    },
+    {
+      "id": "Q29",
+      "label": "Q29",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "Three teams plan to use Fabric: Team1 (Power BI users, want low-code transforms), Team2 (Python background, want PySpark), Team3 (Azure Data Factory users, want minimal-effort data movement). Which combination matches each team?",
+      "options": {
+        "A": "Team1: Dataflow Gen2 · Team2: Notebooks · Team3: Data pipelines",
+        "B": "Team1: Notebooks · Team2: Data pipelines · Team3: Dataflow Gen2",
+        "C": "Team1: Dataflow Gen2 · Team2: Data pipelines · Team3: Notebooks",
+        "D": "Team1: Data pipelines · Team2: Notebooks · Team3: Dataflow Gen2"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=GfWgNViKOOk",
+      "videoNote": "Dạng câu hỏi matching trên video",
+      "explanation": "A đúng: Team1 quen Power BI/Power Query → Dataflow Gen2 (low-code); Team2 quen Python/PySpark → Notebooks; Team3 quen Azure Data Factory → Data pipelines (giao diện tương đương ADF, di chuyển dữ liệu ít tốn công nhất)."
+    },
+    {
+      "id": "Q30",
+      "label": "Q30",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "EventStream1 reads motorway car speed events. You need to average car speeds grouped by non-overlapping, contiguous 1-minute time intervals so each event belongs to exactly one window. Which windowing function should you use?",
+      "options": {
+        "A": "Sliding",
+        "B": "Hopping",
+        "C": "Tumbling",
+        "D": "Session"
+      },
+      "answer": [
+        "C"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=zqOEBdHUYo4",
+      "explanation": "C đúng: Tumbling window chia thời gian thành các cửa sổ cố định, liền kề và KHÔNG chồng lấn — mỗi event chỉ thuộc đúng 1 window. Hopping và Sliding có thể chồng lấn; Session phụ thuộc khoảng lặng (inactivity gap)."
+    },
+    {
+      "id": "Q31",
+      "label": "Q31",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "You deploy an eventstream named EventStreamDB1 to stream record changes from an Azure SQL database named DB1 into a lakehouse, but events are NOT propagating. What should you do?",
+      "options": {
+        "A": "Create a read-only replica of DB1.",
+        "B": "Create an Azure Stream Analytics job.",
+        "C": "Enable Extended Events for DB1.",
+        "D": "Enable change data capture (CDC) for DB1."
+      },
+      "answer": [
+        "D"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=45Mm-vkfqNg",
+      "explanation": "D đúng: Fabric Eventstream Azure SQL DB CDC connector (dựa trên Debezium) bắt buộc database nguồn DB1 (và các bảng cần theo dõi) phải bật Change Data Capture (CDC) thì thay đổi dữ liệu mới được truyền vào Eventstream."
+    },
+    {
+      "id": "Q32",
+      "label": "Q32",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "You plan to pass an external integer value via a pipeline parameter named param1 (type int) into Pipeline1. How should you specify the expression so it returns param1 as an int value?",
+      "options": {
+        "A": "@pipeline().parameters.param1",
+        "B": "@{pipeline().parameters.param1}",
+        "C": "@{pipeline().parameters.[param1]}",
+        "D": "@@{pipeline().parameters.param1}"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=Cmxon_L0Awo",
+      "explanation": "A đúng: Khi dùng @pipeline().parameters.param1 không có ngoặc nhọn {}, biểu thức giữ nguyên kiểu dữ liệu gốc (int). Nếu bọc trong @{...} (string interpolation), kết quả sẽ bị ép thành kiểu chuỗi (string)."
+    },
+    {
+      "id": "Q33",
+      "label": "Q33",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "Table1 has 2 billion rows. Every 30 minutes a source file delivers ONLY changes since the last file. You need a loading pattern for creating new records and deleting existing records while supporting record versioning. Which pattern did the video select?",
+      "options": {
+        "A": "Create new records: Incremental · Delete existing records: Snapshot",
+        "B": "Create new records: Full · Delete existing records: Incremental",
+        "C": "Create new records: Snapshot · Delete existing records: Full",
+        "D": "Create new records: Full · Delete existing records: Full"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=Fkt4kMSwM9A",
+      "videoNote": "Dạng câu hỏi dropdown/matching trên video",
+      "explanation": "A là đáp án hiển thị trong video. (Lưu ý thực tế cho bài toán 2 tỷ dòng: do nguồn chỉ gửi delta file mỗi 30 phút nên bước tạo mới chắc chắn dùng Incremental load; còn với delete + versioning trên thực tế Fabric, bạn có thể dùng Delta MERGE kèm cột cờ xóa mềm/SCD2 hoặc Change Data Feed thay vì chụp Snapshot toàn bộ 2 tỷ dòng gây tốn I/O.)"
+    },
+    {
+      "id": "Q34",
+      "label": "Q34",
+      "source": "shorts",
+      "caseStudy": "CS1",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "You need to schedule the population of the medallion layers to meet the Contoso technical requirements (each layer finishes before the next starts; send email on failure). What should you do?",
+      "options": {
+        "A": "Schedule a data pipeline that calls other data pipelines.",
+        "B": "Schedule a notebook.",
+        "C": "Schedule an Apache Spark job.",
+        "D": "Schedule multiple data pipelines."
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=S9bxG7mgXUQ",
+      "videoNote": "Trùng Short Q34 & Q64 (liên quan Case Study 1)",
+      "explanation": "A đúng: Tạo 1 master data pipeline (gọi Invoke pipeline nối tiếp Bronze → Silver → Gold với điều kiện On success và nhánh On failure gửi email Office 365 Outlook) giúp kiểm soát chặt thứ tự phụ thuộc từng layer chỉ bằng 1 lịch chạy duy nhất."
+    },
+    {
+      "id": "Q35",
+      "label": "Q35",
+      "source": "shorts",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "Warehouse1 query performance degraded during the last 60 minutes. You need to isolate all queries run during the last 60 minutes, including the submitting username and query statements. What should you use?",
+      "options": {
+        "A": "The Microsoft Fabric Capacity Metrics app",
+        "B": "Views from the queryinsights schema",
+        "C": "Query activity",
+        "D": "The sys.dm_exec_requests dynamic management view"
+      },
+      "answer": [
+        "B"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=3H2FogjWCk0",
+      "explanation": "B đúng: Schema queryinsights (đặc biệt queryinsights.exec_requests_history) lưu lịch sử truy vấn trong 30 ngày gồm cả login_name (username), command (câu lệnh SQL), thời gian chạy và trạng thái. sys.dm_exec_requests (D) chỉ hiển thị truy vấn ĐANG chạy tại đúng thời điểm hiện tại."
+    },
+    {
+      "id": "Q36",
+      "label": "Q36",
+      "source": "shorts",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "You need to configure source control for Workspace1 using GitHub with least privilege. Which permissions are required to ensure you can commit code to GitHub?",
+      "options": {
+        "A": "Actions (Read and write) and Contents (Read and write)",
+        "B": "Actions (Read and write) only",
+        "C": "Contents (Read and write) only",
+        "D": "Contents (Read) and Commit statuses (Read and write)"
+      },
+      "answer": [
+        "C"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=opSYKtGd6Ys",
+      "explanation": "C đúng: Khi tạo fine-grained Personal Access Token (PAT) trên GitHub để kết nối Fabric Git integration, quyền tối thiểu để đọc và commit nội dung repo chỉ là Contents (Read and write). Không cần Actions hay Commit statuses."
+    },
+    {
+      "id": "Q37",
+      "label": "Q37",
+      "source": "shorts",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "Pipeline1 uses a Copy data activity with a dynamic SQL source and keeps failing. You need to identify which SQL query was executed when the pipeline failed. What should you do?",
+      "options": {
+        "A": "From Monitoring hub, select the latest failed run of Pipeline1, and view the output JSON.",
+        "B": "From Monitoring hub, select the latest failed run of Pipeline1, and view the input JSON.",
+        "C": "From Real-Time hub, select Fabric events, and review Microsoft.Fabric.ItemReadFailed.",
+        "D": "From Real-Time hub, select Fabric events, and review Microsoft.Fabric.ItemUpdateFailed."
+      },
+      "answer": [
+        "B"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=3ftjItgiNNo",
+      "explanation": "B đúng: Trong Monitoring hub, khi mở chi tiết lần chạy lỗi của activity Copy data, phần Input JSON lưu chính xác câu truy vấn SQL động đã được đánh giá và gửi xuống nguồn dữ liệu. Output JSON chỉ chứa kết quả/thống kê sau khi thực thi."
+    },
+    {
+      "id": "Q38",
+      "label": "Q38",
+      "source": "shorts",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "Pipeline1 fails during a Notebook execution activity. You need to identify in which notebook cell the failure occurred from Monitor in the Fabric portal. What should you do?",
+      "options": {
+        "A": "Select the entry for the notebook execution, and then select the logs.",
+        "B": "Select the entry for the pipeline execution, and then select the output.",
+        "C": "Select the entry for the notebook execution, and then view the item snapshot.",
+        "D": "Select the entry for the pipeline execution, and then view the activity run."
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=QsZqECvW0bs",
+      "explanation": "A đúng: Mở entry của lần chạy Notebook trong Monitor rồi xem logs/session details (hoặc cell output snapshot) giúp chỉ ra chính xác cell nào gây exception. (Xem Snapshot item C cũng hiển thị output từng cell khi bật tính năng snapshot, nhưng theo đáp án video mũi tên chỉ A.)"
+    },
+    {
+      "id": "Q39",
+      "label": "Q39",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "Workspace1 contains a Dataflow Gen2, a notebook, and a data pipeline loading a CSV. You need an orchestration solution to run each item sequentially every 15 minutes. Which type of item should you use?",
+      "options": {
+        "A": "Data pipeline",
+        "B": "Dataflow Gen2 dataflow",
+        "C": "Warehouse",
+        "D": "Notebook"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=iUpQnPxKCiw",
+      "explanation": "A đúng: Data pipeline là công cụ điều phối (orchestration) chính trong Fabric, hỗ trợ gọi lần lượt Dataflow Gen2, Notebook và Invoke pipeline bằng các mũi tên phụ thuộc (On success) kèm lịch chạy mỗi 15 phút."
+    },
+    {
+      "id": "Q40",
+      "label": "Q40",
+      "source": "shorts",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "You need to monitor execution and activity status of an Azure Data Factory pipeline and automatically email an alert on failure with minimal development/administrative effort. What should you use?",
+      "options": {
+        "A": "Monitor: Azure Monitor · Email alert: Power Automate flow",
+        "B": "Monitor: Log Analytics manually · Email alert: Azure Function",
+        "C": "Monitor: Power BI report · Email alert: Custom Python script",
+        "D": "Monitor: SSMS SQL Agent · Email alert: Webhook"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=4J8ueqSD4OM",
+      "videoNote": "Dạng câu hỏi matching trên video",
+      "explanation": "A đúng theo đáp án video: Với ADF pipeline, Azure Monitor theo dõi sẵn metric/alert khi pipeline fail và kết hợp Power Automate flow (hoặc Action Group) gửi email tự động nhanh gọn nhất. (Trong Fabric pipeline gốc, bạn có thể dùng thêm Fabric Activator hoặc Outlook activity trực tiếp.)"
+    },
+    {
+      "id": "Q41",
+      "label": "Q41",
+      "source": "shorts",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "You need to configure Row-Level Security (RLS) on Table1 in Lakehouse1/Warehouse so User1 can view only specific rows. What should you do FIRST?",
+      "options": {
+        "A": "Create a security predicate.",
+        "B": "Create a function.",
+        "C": "Grant User1 the SELECT permission for Table1.",
+        "D": "Create a security policy."
+      },
+      "answer": [
+        "B"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=ODvoAv-kVuA",
+      "explanation": "B đúng: Để triển khai RLS trong Fabric Warehouse/SQL analytics endpoint, bước đầu tiên là tạo một inline table-valued function định nghĩa logic lọc dòng (ví dụ: WHERE UserCol = USER_NAME()), sau đó mới tạo SECURITY POLICY gắn function đó làm FILTER PREDICATE."
+    },
+    {
+      "id": "Q42",
+      "label": "Q42",
+      "source": "shorts",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "You plan to configure Git integration for Workspace1 using an Azure DevOps Git repository. Which details are required to perform the integration?",
+      "options": {
+        "A": "The project, Git repository, branch, and Git folder",
+        "B": "The organization, project, Git repository, and branch",
+        "C": "The Git repository URL and the Git folder",
+        "D": "The personal access token (PAT) and the Git repository URL"
+      },
+      "answer": [
+        "B"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=GWWCejIWCSw",
+      "explanation": "B đúng: Khi kết nối Azure DevOps Git trong Fabric (cùng tenant Entra), 4 thông tin bắt buộc là Organization, Project, Git repository và Branch. Trường Git folder là tùy chọn (để trống = thư mục gốc)."
+    },
+    {
+      "id": "Q43",
+      "label": "Q43",
+      "source": "shorts",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "Workspace contains a mirrored Azure SQL database named DB1 in OneLake. Users need to access updated data and build/view interactive Power BI reports while minimizing load on DB1. What should you do?",
+      "options": {
+        "A": "Create a Power BI report in DirectQuery storage mode to connect to DB1.",
+        "B": "Use Import storage mode to load data from the Fabric mirrored lakehouse.",
+        "C": "Use a semantic model in Direct Lake storage mode connected to the Fabric mirrored lakehouse.",
+        "D": "Configure a Power BI dataflow to extract data from the mirrored lakehouse."
+      },
+      "answer": [
+        "C"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=opvf3I_BgdI",
+      "explanation": "C đúng: Direct Lake đọc trực tiếp file Delta trong OneLake của mirrored database nên vừa đảm bảo dữ liệu luôn mới, tốc độ tương tác nhanh, vừa KHÔNG tạo tải truy vấn ngược về DB1 gốc. DirectQuery (A) sẽ đánh thẳng vào DB1."
+    },
+    {
+      "id": "Q44",
+      "label": "Q44",
+      "source": "shorts",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "You deploy two Spark environments: Notebook1 runs as a scheduled data ingestion job (minimize compute costs); Notebook2 is an interactive ad-hoc notebook for multiple analysts/data scientists (support concurrency). Which configuration fits best?",
+      "options": {
+        "A": "Notebook1: Custom pool (single small node) · Notebook2: Custom pool (multiple nodes + high concurrency)",
+        "B": "Notebook1: Custom pool (large multi-node) · Notebook2: Single small node",
+        "C": "Notebook1: Starter pool (high concurrency disabled) · Notebook2: Single node only",
+        "D": "Notebook1: Dynamic allocation disabled · Notebook2: Warehouse T-SQL pool"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=YcyUiYyuU50",
+      "videoNote": "Dạng câu hỏi matching trên video",
+      "explanation": "A đúng: Tác vụ ingestion chạy định kỳ muốn tối ưu chi phí nên dùng custom Spark pool cấu hình nhỏ (single small node nếu tải nhẹ). Notebook tương tác cho nhiều người dùng đồng thời cần custom pool nhiều node kèm chế độ High Concurrency để chia sẻ Spark session."
+    },
+    {
+      "id": "Q45",
+      "label": "Q45",
+      "source": "shorts",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "In Warehouse2, you need to apply Dynamic Data Masking to column CreditCard (varchar(20)) so Viewer analysts see only the FIRST 2 characters and LAST 4 characters. Which T-SQL statement is correct?",
+      "code": "CREATE TABLE [warehouse2].[dbo].[CreditCard] (\n  CreditCard varchar(20) NOT NULL,\n  CreditCardType varchar(10) NOT NULL\n);",
+      "options": {
+        "A": "ALTER TABLE dbo.CreditCard ALTER COLUMN [CreditCard] ADD MASKED WITH (FUNCTION = 'partial(2, \"XXXXXXXXXX\", 4)');",
+        "B": "ALTER TABLE dbo.CreditCard ALTER COLUMN [CreditCard] ADD MASKED WITH (FUNCTION = 'default()');",
+        "C": "ALTER TABLE dbo.CreditCard ALTER COLUMN [CreditCard] ADD MASKED WITH (FUNCTION = 'email()');",
+        "D": "ALTER TABLE dbo.CreditCard ALTER COLUMN [CreditCard] ADD MASKED WITH (FUNCTION = 'partial(4, \"XXXX\", 2)');"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=YwbG2xOllvI",
+      "videoNote": "Dạng hoàn thiện code T-SQL trên video",
+      "explanation": "A đúng: Cú pháp partial(prefix, padding, suffix) giữ lại 2 ký tự đầu, che giữa bằng chuỗi padding, và giữ 4 ký tự cuối. (Lưu ý: slide AI trong video bị thiếu dấu nháy đơn mở trước PARTIAL — bản code ở đây đã sửa chuẩn cú pháp T-SQL.)"
+    },
+    {
+      "id": "Q46",
+      "label": "Q46",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "You are developing Pipeline1 with a Copy data activity that copies data from a Snowflake data source to a Fabric warehouse. Which option from the Settings tab of the Copy data activity must you configure?",
+      "options": {
+        "A": "Degree of copy parallelism",
+        "B": "Fault tolerance",
+        "C": "Enable staging",
+        "D": "Enable logging"
+      },
+      "answer": [
+        "C"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=VbQVM3tbfJI",
+      "videoNote": "Trùng Short Q46 & Q47",
+      "explanation": "C đúng: Khi Copy data ghi vào Fabric Warehouse (đặc biệt từ nguồn ngoài như Snowflake), bắt buộc bật 'Enable staging' để Fabric đẩy dữ liệu tạm qua vùng staging OneLake/ADLS rồi nạp nhanh bằng lệnh COPY INTO."
+    },
+    {
+      "id": "Q48",
+      "label": "Q48",
+      "source": "shorts",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "Workspace1 contains a lakehouse. You need to ensure User1 can create items in Workspace1 following the principle of least privilege. Which workspace role should you assign to User1?",
+      "options": {
+        "A": "Member",
+        "B": "Admin",
+        "C": "Contributor",
+        "D": "Viewer"
+      },
+      "answer": [
+        "C"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=QrGKyK7JbN8",
+      "explanation": "C đúng: Contributor là role thấp nhất cho phép tạo, chỉnh sửa và xóa item trong workspace (Viewer chỉ xem; Member/Admin có thêm quyền chia sẻ/quản lý thành viên vượt quá mức tối thiểu)."
+    },
+    {
+      "id": "Q50",
+      "label": "Q50",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "multi",
+      "question": "You run Notebook1 inside Pipeline1 and need to: (1) run daily at 07:00 AM UTC, (2) retry Notebook1 twice if it fails, and (3) refresh semantic model Model1 only AFTER Notebook1 succeeds. Which THREE actions should you perform?",
+      "options": {
+        "A": "Set the Retry setting of the Semantic model refresh activity to 2.",
+        "B": "Place Semantic model refresh after Notebook1 and link them with an On success condition.",
+        "C": "From the Schedule settings of Pipeline1, set the time zone to UTC.",
+        "D": "From the Schedule settings of Notebook1, set the time zone to UTC.",
+        "E": "Place Semantic model refresh after Notebook1 and link them with an On completion condition.",
+        "F": "Set the Retry setting of the Notebook activity to 2."
+      },
+      "answer": [
+        "B",
+        "C",
+        "F"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=NdvpDT4Rojg",
+      "explanation": "B, C và F đúng: (C) Cấu hình lịch chạy UTC trên Pipeline1 (không phải trên Notebook1); (F) đặt Retry = 2 trên Notebook activity; (B) nối sang Semantic model refresh bằng điều kiện 'On success' (nếu dùng On completion thì model vẫn refresh kể cả khi notebook lỗi)."
+    },
+    {
+      "id": "Q51",
+      "label": "Q51",
+      "source": "shorts",
+      "caseStudy": "CS1",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "You need to ensure that Apache Spark processes for the bronze and silver layers run in isolation. How should you configure the Apache Spark settings?",
+      "options": {
+        "A": "Modify the number of executors.",
+        "B": "Disable high concurrency.",
+        "C": "Create a custom pool.",
+        "D": "Set the default environment."
+      },
+      "answer": [
+        "B"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=DrZkss2Asyc",
+      "explanation": "B đúng: Khi bật High Concurrency, nhiều notebook có thể dùng chung 1 Spark session để tiết kiệm thời gian khởi tạo. Tắt High Concurrency đảm bảo mỗi tiến trình bronze và silver chạy trong session tách biệt hoàn toàn (isolation)."
+    },
+    {
+      "id": "Q52",
+      "label": "Q52",
+      "source": "shorts",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "Deployment pipeline deployPipeline1 deploys Workspace1 to Workspace2. Items with the same name in Workspace1 and Workspace2 are currently paired. You modified items in Workspace1 and need them to overwrite the corresponding items in Workspace2 with minimal effort. What should you do?",
+      "options": {
+        "A": "Delete all items in Workspace2, and then run deployPipeline1.",
+        "B": "Rename each item in Workspace2 to match Workspace1.",
+        "C": "Back up items in Workspace2, and then run deployPipeline1.",
+        "D": "Run deployPipeline1 without modifying the items in Workspace2."
+      },
+      "answer": [
+        "D"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=7e7I7Omwmtg",
+      "explanation": "D đúng: Vì các item trùng tên đã được ghép cặp (paired) trong deployment pipeline, bạn chỉ cần chạy deploy trực tiếp từ Workspace1 sang Workspace2 là hệ thống sẽ tự ghi đè thay đổi sang các item tương ứng với công sức tối thiểu."
+    },
+    {
+      "id": "Q53",
+      "label": "Q53",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "Storage account sa1 contains File1.csv and File2.csv. You need Pipeline1 to process File1.csv at 2 PM daily and File2.csv at 5 PM daily into lh1, minimizing development effort. What should you use?",
+      "options": {
+        "A": "A data pipeline schedule",
+        "B": "A job definition",
+        "C": "An activator",
+        "D": "A data pipeline trigger"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=C_-7CwmWXRQ",
+      "explanation": "A đúng: Mốc thời gian cố định hàng ngày (2 PM và 5 PM) chỉ cần dùng lịch chạy (Schedule) tích hợp sẵn trên Data pipeline, tối thiểu hóa công sức cấu hình. Activator phù hợp cho kích hoạt dựa trên sự kiện (event-driven)."
+    },
+    {
+      "id": "Q55",
+      "label": "Q55",
+      "source": "shorts",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "Workspace1 is connected to a Git repository (repo1) containing Dataflow1, Report1, Semanticmodel1, Semanticmodel2, and Report2. You modify Semanticmodel1, Semanticmodel2, and Report2. What is the minimum number of commits needed to commit these changes to repo1?",
+      "options": {
+        "A": "1",
+        "B": "2",
+        "C": "3",
+        "D": "4"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=ZbDKhQ0EHfU",
+      "explanation": "A đúng: Giao diện Source control trong Fabric cho phép tích chọn đồng thời tất cả các item đã chỉnh sửa và commit chung trong 1 lần commit duy nhất vào Git repo."
+    },
+    {
+      "id": "Q57",
+      "label": "Q57",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "Choose the minimal-effort built-in Fabric item for each dataset: Dataset1 (needs an auto-incrementing integer primary key 1,2,3...), Dataset2 (semi-structured bulk transfer with custom visuals in dev), Dataset3 (in lakehouse, bulk load using row-based windowing functions).",
+      "options": {
+        "A": "Dataset1: Dataflow Gen2 · Dataset2: Notebook · Dataset3: T-SQL statement",
+        "B": "Dataset1: Notebook · Dataset2: T-SQL · Dataset3: Dataflow Gen2",
+        "C": "Dataset1: Eventstream · Dataset2: Data pipeline · Dataset3: Notebook",
+        "D": "Dataset1: T-SQL statement · Dataset2: Dataflow Gen2 · Dataset3: Eventhouse"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=3Y6e3ImblTQ",
+      "videoNote": "Dạng câu hỏi matching trên video",
+      "explanation": "A đúng: Dataflow Gen2 có sẵn nút Add Index Column (từ 1, bước nhảy 1) không cần code; Notebook (PySpark) xử lý tốt dữ liệu bán cấu trúc kèm biểu đồ trực quan khi phát triển; T-SQL statement (OVER / windowing functions) chạy hiệu quả trực tiếp trên bảng lakehouse/warehouse."
+    },
+    {
+      "id": "Q58",
+      "label": "Q58",
+      "source": "shorts",
+      "domain": "implement",
+      "questionType": "single",
+      "question": "In Warehouse1, Table1 has FirstName, Phone, Email. Group1 must see Phone masked (showing only the last 3 characters) and FirstName unmasked. Group2 must see all columns unmasked. Which Dynamic Data Masking setup meets these requirements?",
+      "options": {
+        "A": "Masking: partial() on Phone · Group2 permission: UNMASK at database scope",
+        "B": "Masking: default() on Phone · Group2 permission: VIEW DEFINITION",
+        "C": "Masking: email() on Phone · Group2 permission: ALTER ANY MASK",
+        "D": "Masking: random() on Phone · Group2 permission: CONTROL on schema only"
+      },
+      "answer": [
+        "A"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=P8QFeWBYU8g",
+      "videoNote": "Dạng câu hỏi dropdown/matching trên video",
+      "explanation": "A đúng: Hàm partial(0, 'XXXXXXX', 3) chỉ giữ lại 3 ký tự cuối của số điện thoại (các cột không gắn mask vẫn đọc bình thường). Cấp quyền GRANT UNMASK TO [Group2] ở phạm vi database cho phép Group2 xem toàn bộ dữ liệu không bị che."
+    },
+    {
+      "id": "Q59",
+      "label": "Q59",
+      "source": "shorts",
+      "domain": "monitor",
+      "questionType": "single",
+      "question": "You enable workspace monitoring for Workspace1. You need to return records ingested during the last 540 seconds. Which KQL filter should you use?",
+      "options": {
+        "A": "| where SecondsAgo = datetime_diff('second', JobEndTime, JobStartTime) <= 540",
+        "B": "| where SecondsAgo = datetime_diff('second', now(), JobStartTime) <= 540",
+        "C": "| where SecondsAgo = datetime_diff('second', now(), ingestion_time()) <= 540",
+        "D": "| where SecondsAgo = datetime_diff('second', ingestion_time(), now()) <= 540"
+      },
+      "answer": [
+        "C"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=lC39Uc9azgo",
+      "explanation": "C đúng theo tài liệu KQL Microsoft Learn: Cú pháp là datetime_diff(period, datetime1, datetime2) = datetime1 - datetime2. Để lọc bản ghi vừa ingest trong 540 giây qua, phải tính now() - ingestion_time() <= 540. (Lưu ý kiểm chứng: mũi tên đỏ trên video Short chỉ nhầm D — vì ingestion_time() - now() sẽ ra số ÂM, luôn <= 540 với mọi bản ghi cũ!)"
+    },
+    {
+      "id": "Q60",
+      "label": "Q60",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "In Dataflow1, Query 1 writes to a staging lakehouse and Query 2 references it. The gateway server firewall allows only outbound HTTPS (TCP 443). Query 2 fails with a network-related SQL connection error. What should you change?",
+      "options": {
+        "A": "Disable Fast Copy to avoid using the staging lakehouse endpoint.",
+        "B": "Allow outbound TCP port 1433 from the gateway server to *.datawarehouse.pbidedicated.windows.net, *.datawarehouse.fabric.microsoft.com, *.dfs.fabric.microsoft.com.",
+        "C": "Allow inbound TCP port 1433 from the Fabric service to the gateway server.",
+        "D": "Allow outbound TCP port 443 from the gateway server to *.datawarehouse.pbidedicated.windows.net."
+      },
+      "answer": [
+        "B"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=iwUAJc0lByY",
+      "explanation": "B đúng: Để on-premises data gateway đọc dữ liệu từ staging lakehouse/SQL endpoint của Fabric qua giao thức TDS, tường lửa cần mở chiều outbound TCP port 1433 tới các domain datawarehouse/Fabric liên quan (không phải inbound port 1433)."
+    },
+    {
+      "id": "Q62",
+      "label": "Q62",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "An external source receives a new 500 GB file every day. You need to ingest it into Lakehouse1 without transformations, triggered when a new file is added, with the highest throughput. Which item should you use?",
+      "options": {
+        "A": "Eventstream",
+        "B": "Dataflow Gen2",
+        "C": "Streaming dataset",
+        "D": "Data pipeline"
+      },
+      "answer": [
+        "D"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=G0KtmQcaZmI",
+      "explanation": "D đúng: Với file batch rất lớn (500 GB/file), không cần transform và ưu tiên throughput cao nhất, Data pipeline (Copy data activity kết hợp storage event trigger) là lựa chọn tối ưu. Eventstream dành cho dòng sự kiện nhỏ liên tục; Dataflow Gen2 thiên về ETL low-code cỡ vừa."
+    },
+    {
+      "id": "Q63",
+      "label": "Q63",
+      "source": "shorts",
+      "domain": "ingest",
+      "questionType": "single",
+      "question": "You need to collect IoT sensor data in near-real-time (NRT), generate NRT dashboards with anomaly detection, and store streaming data for downstream batch processing into Lakehouse1 while minimizing development effort. What did the video mark?",
+      "options": {
+        "A": "Apache Spark streaming jobs",
+        "B": "Azure Event Hubs",
+        "C": "Azure Stream Analytics",
+        "D": "Dataflow Gen2"
+      },
+      "answer": [
+        "C"
+      ],
+      "videoUrl": "https://www.youtube.com/watch?v=4rFn1XGJUow",
+      "explanation": "C là đáp án mũi tên đỏ trong video (do Azure Stream Analytics có sẵn hàm anomaly detection tích hợp không cần code nhiều và xuất được tới nhiều đích). (Lưu ý hiện đại hóa Fabric DP-700: khi các lựa chọn có Eventstream / Eventhouse / Real-Time Intelligence thì nên ưu tiên Real-Time Intelligence của Fabric để tối ưu native integration.)"
+    }
+  ]
+}
