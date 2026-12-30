@@ -59,6 +59,7 @@ Learners preparing for multiple certifications or exams often rely on ad-hoc spr
 | `AC-14` | Admin can approve/publish `pending` templates, archive/delete templates, toggle `featured`, and create new official templates; every action writes to `audit_logs`. | E2E browser test. |
 | `AC-15` | Both Light and Dark themes toggle cleanly with zero flash, `lucide-react` icons only, and high contrast. | E2E visual check. |
 | `AC-16` | Mobile viewport (`390×844`) renders `/`, `/dashboard`, `/hubs/[slug]`, and `/admin` with zero horizontal overflow. | E2E browser width check. |
+| `AC-17` | UI provides persistent `VI` / `EN` language switching (`sh_lang` cookie for SSR + client context) and uses clear, everyday wording (no `"Nhân bản"`, `"clone"`, or raw `(/u/duy)` path labels in user-facing copy). | E2E browser check on desktop & `390×844`. |
 
 ## 5. Out of Scope (v1 MVP)
 - Real-time collaborative multi-cursor editing inside one hub.

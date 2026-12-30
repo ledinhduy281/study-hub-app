@@ -2,10 +2,13 @@ import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getAdminOverview, listProfiles, listTemplates } from "@/lib/data/repository";
+import { getServerLang } from "@/lib/i18n/server";
+import { MESSAGES } from "@/lib/i18n/messages";
 import { AdminDashboard } from "@/components/AdminDashboard";
 
 export default async function AdminPage() {
-  const user = await getCurrentUser();
+  const [user, lang] = await Promise.all([getCurrentUser(), getServerLang()]);
+  const a = MESSAGES[lang].admin;
 
   if (!user || user.role !== "admin" || user.status !== "active") {
     return (
@@ -16,17 +19,14 @@ export default async function AdminPage() {
         >
           <ShieldAlert className="h-6 w-6" strokeWidth={1.7} />
         </span>
-        <h1 className="text-xl font-bold tracking-tight">403 · Không có quyền truy cập</h1>
-        <p className="text-sm text-[var(--muted)]">
-          Trang quản trị chỉ dành cho tài khoản có vai trò <strong>admin</strong> đang hoạt động.
-          {user ? ` Bạn đang đăng nhập với tài khoản "${user.email}" (vai trò: ${user.role}).` : " Bạn chưa đăng nhập."}
-        </p>
+        <h1 className="text-xl font-bold tracking-tight">{a.forbiddenTitle}</h1>
+        <p className="text-sm text-[var(--muted)]">{a.forbiddenDesc}</p>
         <div className="flex flex-wrap gap-2 mt-2">
           <Link href="/dashboard" className="btn-secondary rounded-xl px-4 py-2 text-xs font-semibold">
-            Về Dashboard
+            {a.backToDashboard}
           </Link>
           <Link href="/login" className="btn-primary rounded-xl px-4 py-2 text-xs font-semibold">
-            Đổi tài khoản
+            {a.switchAccount}
           </Link>
         </div>
       </div>

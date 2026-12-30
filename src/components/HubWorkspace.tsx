@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { QuizRunner } from "@/components/QuizRunner";
 import { Modal } from "@/components/ui/Modal";
+import { useLang } from "@/components/LanguageProvider";
 import type { QuizBank, StudyHubDetail } from "@/types/domain";
 
 interface HubWorkspaceProps {
@@ -27,6 +28,8 @@ interface HubWorkspaceProps {
 }
 
 export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspaceProps) {
+  const { t } = useLang();
+  const h = t.hub;
   const [hub, setHub] = useState<StudyHubDetail>(initialHub);
   const [tab, setTab] = useState<"overview" | "schedule" | "curriculum" | "quiz">("overview");
   const [examFilter, setExamFilter] = useState("all");
@@ -200,11 +203,11 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--muted)]">
               {hub.isPublic ? (
                 <>
-                  <Globe className="h-3.5 w-3.5 text-[var(--accent)]" /> Công khai
+                  <Globe className="h-3.5 w-3.5 text-[var(--accent)]" /> {h.publicLabel}
                 </>
               ) : (
                 <>
-                  <Lock className="h-3.5 w-3.5" /> Riêng tư
+                  <Lock className="h-3.5 w-3.5" /> {h.privateLabel}
                 </>
               )}
             </span>
@@ -222,7 +225,7 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
               className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
             >
               {hub.isPublic ? <Lock className="h-3.5 w-3.5" /> : <Globe className="h-3.5 w-3.5" />}
-              <span>{hub.isPublic ? "Chuyển riêng tư" : "Công khai"}</span>
+              <span>{hub.isPublic ? h.makePrivate : h.makePublic}</span>
             </button>
           )}
           <button
@@ -231,7 +234,7 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
             className="btn-secondary rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-[var(--done-text)]" /> : <Copy className="h-3.5 w-3.5" />}
-            <span>{copied ? "Đã copy" : "Chia sẻ"}</span>
+            <span>{copied ? h.copied : h.share}</span>
           </button>
           <button
             type="button"
@@ -251,10 +254,10 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
         className="inline-flex w-full sm:w-auto items-center justify-between sm:justify-start gap-0.5 rounded-full border border-[var(--border)] p-1 bg-[var(--surface-2)]"
       >
         {[
-          { id: "overview", label: "Tổng quan", icon: LayoutGrid },
-          { id: "schedule", label: "Lịch học", icon: CalendarClock },
-          { id: "curriculum", label: "Giáo án", icon: BookOpen },
-          { id: "quiz", label: `Trắc nghiệm (${hub.quizzes.length})`, icon: ClipboardCheck },
+          { id: "overview", label: h.tabOverview, icon: LayoutGrid },
+          { id: "schedule", label: h.tabSchedule, icon: CalendarClock },
+          { id: "curriculum", label: h.tabCurriculum, icon: BookOpen },
+          { id: "quiz", label: `${h.tabQuiz} (${hub.quizzes.length})`, icon: ClipboardCheck },
         ].map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -284,28 +287,28 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
         <div className="flex flex-col gap-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="surface-card p-4">
-              <div className="text-xs font-semibold text-[var(--muted)]">Chứng chỉ đạt</div>
+              <div className="text-xs font-semibold text-[var(--muted)]">{h.passedExams}</div>
               <div className="text-2xl font-bold tabular mt-1">
                 {stats.passed}
                 <span className="text-sm text-[var(--muted)]">/{hub.exams.length}</span>
               </div>
             </div>
             <div className="surface-card p-4">
-              <div className="text-xs font-semibold text-[var(--muted)]">Nhiệm vụ</div>
+              <div className="text-xs font-semibold text-[var(--muted)]">{h.tasks}</div>
               <div className="text-2xl font-bold tabular mt-1">
                 {stats.doneTasks}
                 <span className="text-sm text-[var(--muted)]">/{stats.totalTasks}</span>
               </div>
             </div>
             <div className="surface-card p-4">
-              <div className="text-xs font-semibold text-[var(--muted)]">Giờ học</div>
+              <div className="text-xs font-semibold text-[var(--muted)]">{h.hours}</div>
               <div className="text-2xl font-bold tabular mt-1">
                 {stats.doneHours}
                 <span className="text-sm text-[var(--muted)]">/{stats.totalHours}h</span>
               </div>
             </div>
             <div className="surface-card p-4">
-              <div className="text-xs font-semibold text-[var(--muted)]">Tiến độ</div>
+              <div className="text-xs font-semibold text-[var(--muted)]">{h.progress}</div>
               <div className="text-2xl font-bold tabular mt-1">{stats.pct}%</div>
             </div>
           </div>
@@ -314,7 +317,7 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
             <section className="surface-card p-5 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold">Phiên học ưu tiên</h2>
+                  <h2 className="text-base font-bold">{h.focusSession}</h2>
                   <span
                     className="rounded-full px-2.5 py-0.5 text-xs font-bold tabular"
                     style={{ background: "var(--today-soft)", color: "var(--today-text)" }}
@@ -327,7 +330,7 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
                   onClick={() => setTab("schedule")}
                   className="text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                 >
-                  Xem toàn bộ lịch
+                  {h.seeAllSchedule}
                 </button>
               </div>
               <div className="flex flex-col gap-2">
@@ -365,7 +368,7 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
           )}
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-bold tracking-tight">Lịch thi &amp; kết quả</h2>
+            <h2 className="text-lg font-bold tracking-tight">{h.examsAndResults}</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {hub.exams.map((ex) => {
                 const exTasks = hub.days.flatMap((d) => d.tasks).filter((t) => t.examId === ex.id);
@@ -487,7 +490,7 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
                   className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-                  <span>Tự động chia lại lịch</span>
+                  <span>{h.reschedule}</span>
                 </button>
               </div>
             )}

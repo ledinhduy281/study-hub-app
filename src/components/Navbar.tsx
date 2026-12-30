@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, LayoutDashboard, Library, ShieldCheck, UserCircle2 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { LanguageToggle, useLang } from "@/components/LanguageProvider";
 import type { Profile } from "@/types/domain";
 
 interface NavbarProps {
@@ -13,12 +14,13 @@ interface NavbarProps {
 
 export function Navbar({ user, isLocalPreview }: NavbarProps) {
   const pathname = usePathname();
+  const { t } = useLang();
 
   const navItems = [
-    { href: "/dashboard", label: "Hub của tôi", icon: LayoutDashboard },
-    { href: "/templates", label: "Template", icon: Library },
+    { href: "/dashboard", label: t.nav.myPlans, icon: LayoutDashboard },
+    { href: "/templates", label: t.nav.templates, icon: Library },
     ...(user?.role === "admin"
-      ? [{ href: "/admin", label: "Admin", icon: ShieldCheck }]
+      ? [{ href: "/admin", label: t.nav.admin, icon: ShieldCheck }]
       : []),
   ];
 
@@ -44,7 +46,7 @@ export function Navbar({ user, isLocalPreview }: NavbarProps) {
         </Link>
 
         <nav
-          aria-label="Điều hướng chính"
+          aria-label="Main navigation"
           className="order-3 sm:order-2 w-full sm:w-auto flex sm:inline-flex items-center justify-between sm:justify-start gap-0.5 rounded-full border border-[var(--border)] p-1"
           style={{ background: "var(--surface-2)" }}
         >
@@ -73,11 +75,11 @@ export function Navbar({ user, isLocalPreview }: NavbarProps) {
           })}
         </nav>
 
-        <div className="order-2 sm:order-3 flex items-center gap-2 shrink-0">
+        <div className="order-2 sm:order-3 flex items-center gap-1.5 shrink-0">
           {user ? (
             <Link
               href="/login"
-              title={`${user.displayName} (${user.role})${isLocalPreview ? " · Local Preview" : ""}`}
+              title={`${user.displayName} (${user.role})${isLocalPreview ? " · Local" : ""}`}
               className="btn-secondary inline-flex items-center gap-1.5 h-9 rounded-xl px-2.5 sm:px-3 text-xs font-semibold text-[var(--text)]"
             >
               <UserCircle2 className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.7} />
@@ -88,9 +90,10 @@ export function Navbar({ user, isLocalPreview }: NavbarProps) {
               href="/login"
               className="btn-primary inline-flex items-center h-9 rounded-xl px-3 text-xs font-semibold whitespace-nowrap"
             >
-              Đăng nhập
+              {t.nav.signIn}
             </Link>
           )}
+          <LanguageToggle />
           <ThemeToggle />
         </div>
       </div>

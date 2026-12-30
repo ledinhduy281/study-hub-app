@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { useLang } from "@/components/LanguageProvider";
 import type {
   AdminOverview,
   Profile,
@@ -39,6 +40,8 @@ export function AdminDashboard({
   initialUsers,
   initialTemplates,
 }: AdminDashboardProps) {
+  const { t } = useLang();
+  const a = t.admin;
   const [tab, setTab] = useState<"overview" | "users" | "templates" | "audit">("overview");
   const [overview, setOverview] = useState(initialOverview);
   const [users, setUsers] = useState(initialUsers);
@@ -169,12 +172,10 @@ export function AdminDashboard({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
-            Admin Console · {currentAdmin.email}
+            {a.badge} · {currentAdmin.email}
           </span>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-2">Quản trị hệ thống</h1>
-          <p className="text-sm text-[var(--muted)] mt-1">
-            Quản lý người dùng/RBAC, duyệt template cộng đồng và kiểm tra nhật ký audit bất biến.
-          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-2">{a.title}</h1>
+          <p className="text-sm text-[var(--muted)] mt-1">{a.subtitle}</p>
         </div>
         <button
           type="button"
@@ -182,7 +183,7 @@ export function AdminDashboard({
           className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          <span>Tạo Template chính thức</span>
+          <span>{a.createOfficial}</span>
         </button>
       </div>
 
@@ -192,10 +193,10 @@ export function AdminDashboard({
         className="inline-flex w-full sm:w-auto items-center justify-between sm:justify-start gap-0.5 rounded-full border border-[var(--border)] p-1 bg-[var(--surface-2)]"
       >
         {[
-          { id: "overview", label: "Tổng quan", icon: BarChart3 },
-          { id: "users", label: `Users (${users.length})`, icon: Users },
-          { id: "templates", label: `Template (${templates.length})`, icon: ClipboardList },
-          { id: "audit", label: "Audit Log", icon: Activity },
+          { id: "overview", label: a.tabOverview, icon: BarChart3 },
+          { id: "users", label: `${a.tabUsers} (${users.length})`, icon: Users },
+          { id: "templates", label: `${a.tabTemplates} (${templates.length})`, icon: ClipboardList },
+          { id: "audit", label: a.tabAudit, icon: Activity },
         ].map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -231,11 +232,11 @@ export function AdminDashboard({
         <div className="flex flex-col gap-5">
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
             {[
-              { label: "Người dùng", val: overview.totalUsers, sub: `${overview.activeUsers} đang hoạt động` },
-              { label: "Study Hubs", val: overview.totalHubs, sub: `${overview.publicHubs} công khai` },
-              { label: "Template đã duyệt", val: overview.publishedTemplates, sub: `${overview.pendingTemplates} chờ duyệt` },
-              { label: "Lượt clone", val: overview.totalClones, sub: "toàn hệ thống" },
-              { label: "Bộ đề quiz", val: overview.totalQuizzes, sub: `${overview.totalQuestions} câu hỏi` },
+              { label: a.kpiUsers, val: overview.totalUsers, sub: `${overview.activeUsers} ${a.kpiActive}` },
+              { label: a.kpiPlans, val: overview.totalHubs, sub: `${overview.publicHubs} ${a.kpiPublic}` },
+              { label: a.kpiPublished, val: overview.publishedTemplates, sub: `${overview.pendingTemplates} ${a.kpiPending}` },
+              { label: a.kpiUses, val: overview.totalClones, sub: a.kpiTotal },
+              { label: a.kpiQuizzes, val: overview.totalQuizzes, sub: `${overview.totalQuestions} ${a.kpiQuestions}` },
             ].map((k) => (
               <div key={k.label} className="surface-card p-4">
                 <div className="text-xs font-semibold text-[var(--muted)]">{k.label}</div>
@@ -247,7 +248,7 @@ export function AdminDashboard({
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="surface-card p-5 flex flex-col gap-3">
-              <h2 className="text-sm font-bold">Phân bổ Template theo danh mục</h2>
+              <h2 className="text-sm font-bold">{a.catBreakdown}</h2>
               {overview.categoryBreakdown.map((c) => {
                 const max = Math.max(1, ...overview.categoryBreakdown.map((x) => x.count));
                 return (
@@ -268,7 +269,7 @@ export function AdminDashboard({
             </div>
 
             <div className="surface-card p-5 flex flex-col gap-2.5">
-              <h2 className="text-sm font-bold">Hoạt động quản trị gần đây</h2>
+              <h2 className="text-sm font-bold">{a.recentActivity}</h2>
               {overview.recentLogs.slice(0, 6).map((log) => (
                 <div key={log.id} className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-[var(--border)] last:border-none">
                   <div className="min-w-0">
@@ -402,7 +403,7 @@ export function AdminDashboard({
                         <Star className="h-3 w-3 fill-current" /> Nổi bật
                       </span>
                     )}
-                    <span className="text-[11px] text-[var(--muted)] tabular">{tpl.cloneCount} clone</span>
+                    <span className="text-[11px] text-[var(--muted)] tabular">{tpl.cloneCount} {a.usesSuffix}</span>
                   </div>
                   <h3 className="font-bold text-sm sm:text-base">{tpl.title}</h3>
                   <p className="text-xs text-[var(--muted)] mt-0.5">{tpl.description}</p>
@@ -414,7 +415,7 @@ export function AdminDashboard({
                       onClick={() => updateTemplate(tpl.id, { status: "published" })}
                       className="btn-primary inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Duyệt &amp; Xuất bản
+                      <CheckCircle2 className="h-3.5 w-3.5" /> {a.approve}
                     </button>
                   )}
                   <button
@@ -431,7 +432,7 @@ export function AdminDashboard({
                       onClick={() => updateTemplate(tpl.id, { status: "archived" })}
                       className="btn-secondary rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
                     >
-                      Lưu trữ
+                      {a.archive}
                     </button>
                   )}
                   <button

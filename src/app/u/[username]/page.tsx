@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { ExternalLink, MapPin, UserCircle2 } from "lucide-react";
 import { getProfileByUsername, listHubSummaries } from "@/lib/data/repository";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getServerLang } from "@/lib/i18n/server";
+import { MESSAGES } from "@/lib/i18n/messages";
 import { CloneHubButton } from "@/components/CloneHubButton";
 
 export default async function PublicProfilePage({
@@ -11,13 +13,14 @@ export default async function PublicProfilePage({
   params: Promise<{ username: string }>;
 }) {
   const { username } = await params;
-  const profile = await getProfileByUsername(username);
+  const [profile, lang] = await Promise.all([getProfileByUsername(username), getServerLang()]);
   if (!profile) notFound();
 
   const [publicHubs, viewer] = await Promise.all([
     listHubSummaries(profile.id, true),
     getCurrentUser(),
   ]);
+  const p = MESSAGES[lang].profile;
 
   return (
     <div className="flex flex-col gap-6">
@@ -37,13 +40,11 @@ export default async function PublicProfilePage({
 
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-bold tracking-tight">
-          Lộ trình công khai ({publicHubs.length})
+          {p.publicPlans} ({publicHubs.length})
         </h2>
 
         {publicHubs.length === 0 ? (
-          <div className="surface-card p-8 text-center text-sm text-[var(--muted)]">
-            Người dùng này chưa công khai Study Hub nào.
-          </div>
+          <div className="surface-card p-8 text-center text-sm text-[var(--muted)]">{p.empty}</div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {publicHubs.map((hub) => (
@@ -78,7 +79,7 @@ export default async function PublicProfilePage({
                           className="w-full inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--accent)] hover:underline pl-3.5"
                         >
                           <MapPin className="h-3 w-3" />
-                          <span>{ex.locationName || "Xem bản đồ"}</span>
+                          <span>{ex.locationName || p.viewMap}</span>
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       )}
@@ -87,11 +88,8 @@ export default async function PublicProfilePage({
                 </div>
 
                 <div className="pt-3 border-t border-[var(--border)] flex flex-wrap items-center gap-2">
-                  <Link
-                    href={`/hubs/${hub.slug}`}
-                    className="btn-secondary rounded-xl px-3.5 py-2 text-xs font-semibold"
-                  >
-                    Xem chi tiết
+                  <Link href={`/hubs/${hub.slug}`} className="btn-secondary rounded-xl px-3.5 py-2 text-xs font-semibold">
+                    {p.viewDetails}
                   </Link>
                   <CloneHubButton hubId={hub.id} isLoggedIn={Boolean(viewer)} />
                 </div>

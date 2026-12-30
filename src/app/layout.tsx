@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
+import { LanguageProvider } from "@/components/LanguageProvider";
 import { getCurrentUser } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getServerLang } from "@/lib/i18n/server";
+import { MESSAGES } from "@/lib/i18n/messages";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin", "vietnamese"],
@@ -15,7 +18,7 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Study Hub Studio · Self-Serve Certification Planner",
   description:
-    "Nền tảng lên lịch tự ôn thi chứng chỉ cho mọi người: Auto-scheduler, giáo án, trắc nghiệm tính giờ, chia sẻ lộ trình công khai và trang Admin.",
+    "Create your own exam study schedule, track syllabus progress, practice timed quizzes, and share roadmaps with friends.",
   icons: { icon: "/favicon.svg" },
 };
 
@@ -26,11 +29,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const user = await getCurrentUser();
+  const [user, lang] = await Promise.all([getCurrentUser(), getServerLang()]);
   const isLocalPreview = !isSupabaseConfigured();
+  const f = MESSAGES[lang].footer;
 
   return (
-    <html lang="vi" className={jakarta.variable} suppressHydrationWarning>
+    <html lang={lang} className={jakarta.variable} suppressHydrationWarning>
       <head>
         <meta name="color-scheme" content="light dark" />
         <script
@@ -47,14 +51,16 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-screen flex flex-col">
-        <Navbar user={user} isLocalPreview={isLocalPreview} />
-        <main className="flex-1 w-full max-w-[1140px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
-          {children}
-        </main>
-        <footer className="w-full max-w-[1140px] mx-auto px-4 sm:px-6 pb-10 pt-6 text-center text-xs text-[var(--muted)] border-t border-[var(--border)] mt-10">
-          Study Hub Studio · Spec-Driven Development · Next.js + Supabase + Vercel
-          {isLocalPreview ? " · Đang chạy chế độ Local Preview (.local-data/db.json)" : ""}
-        </footer>
+        <LanguageProvider initialLang={lang}>
+          <Navbar user={user} isLocalPreview={isLocalPreview} />
+          <main className="flex-1 w-full max-w-[1140px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
+            {children}
+          </main>
+          <footer className="w-full max-w-[1140px] mx-auto px-4 sm:px-6 pb-10 pt-6 text-center text-xs text-[var(--muted)] border-t border-[var(--border)] mt-10">
+            {f.tagline}
+            {isLocalPreview ? ` · ${f.localBadge}` : ""}
+          </footer>
+        </LanguageProvider>
       </body>
     </html>
   );

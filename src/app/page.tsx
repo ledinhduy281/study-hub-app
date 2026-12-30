@@ -11,60 +11,33 @@ import {
 } from "lucide-react";
 import { listTemplates } from "@/lib/data/repository";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getServerLang } from "@/lib/i18n/server";
+import { MESSAGES } from "@/lib/i18n/messages";
+
+const FEATURE_ICONS = [CalendarClock, ClipboardCheck, CloudCog, Globe, ShieldCheck, Sparkles];
 
 export default async function HomePage() {
-  const [templates, user] = await Promise.all([
+  const [templates, user, lang] = await Promise.all([
     listTemplates({ includeAllStatuses: false }),
     getCurrentUser(),
+    getServerLang(),
   ]);
   const featured = templates.slice(0, 3);
-
-  const features = [
-    {
-      icon: CalendarClock,
-      title: "Auto-Scheduler thông minh",
-      desc: "Chỉ cần nhập ngày bắt đầu, số giờ mỗi ngày, ngày nghỉ và hạn thi — hệ thống tự phân bổ lịch học theo deadline.",
-    },
-    {
-      icon: ClipboardCheck,
-      title: "Trắc nghiệm & Thi thử tính giờ",
-      desc: "Hỗ trợ câu hỏi đơn/nhiều đáp án, Case Study, code block, giải thích chi tiết và import file JSON đề thi riêng.",
-    },
-    {
-      icon: CloudCog,
-      title: "Tài khoản & Đồng bộ đa thiết bị",
-      desc: "Kiến trúc Supabase Auth + Postgres + RLS sẵn sàng chạy production trên Vercel cho nhiều người dùng độc lập.",
-    },
-    {
-      icon: Globe,
-      title: "Trang công khai & Nhân bản 1 chạm",
-      desc: "Chia sẻ lộ trình của bạn qua /u/username và cho phép bạn bè clone template về tự học ngay.",
-    },
-    {
-      icon: ShieldCheck,
-      title: "Trang Admin & Audit Log",
-      desc: "Quản trị người dùng/role, duyệt template cộng đồng, gắn nổi bật và ghi nhận nhật ký bất biến.",
-    },
-    {
-      icon: Sparkles,
-      title: "Spec-Driven Development",
-      desc: "Toàn bộ sản phẩm phát triển từ Constitution, Product Spec, Data Model/RLS đến Acceptance Criteria & unit test.",
-    },
-  ];
+  const h = MESSAGES[lang].home;
 
   return (
     <div className="flex flex-col gap-12 sm:gap-16">
       <section className="pt-4 sm:pt-8">
         <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">
           <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-          <span>Self-Serve Certification &amp; Study Roadmap Platform</span>
+          <span>{h.eyebrow}</span>
         </span>
 
         <h1 className="mt-4 text-3xl sm:text-5xl font-bold tracking-tight leading-[1.12] max-w-3xl text-[var(--text)]">
-          Tự tạo trang lộ trình ôn thi sạch đẹp cho bất kỳ chứng chỉ nào.
+          {h.title}
         </h1>
         <p className="mt-4 text-base sm:text-lg text-[var(--muted)] max-w-2xl leading-relaxed">
-          Quản lý nhiều kỳ thi cùng lúc, tự động chia lịch học, ghi chú giáo án, luyện đề trắc nghiệm tính giờ và chia sẻ link công khai cho bạn bè nhân bản về dùng.
+          {h.subtitle}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -72,27 +45,21 @@ export default async function HomePage() {
             href={user ? "/dashboard" : "/login"}
             className="btn-primary inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
           >
-            <span>{user ? "Vào Hub của tôi" : "Bắt đầu miễn phí"}</span>
+            <span>{user ? h.ctaPlans : h.ctaStart}</span>
             <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
           </Link>
           <Link
             href="/templates"
             className="btn-secondary inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
           >
-            <span>Khám phá Template</span>
-          </Link>
-          <Link
-            href="/u/duy"
-            className="btn-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-[var(--muted)]"
-          >
-            <span>Xem lộ trình mẫu (/u/duy)</span>
+            <span>{h.ctaTemplates}</span>
           </Link>
         </div>
       </section>
 
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {features.map((f) => {
-          const Icon = f.icon;
+        {h.features.map((f, idx) => {
+          const Icon = FEATURE_ICONS[idx] || Sparkles;
           return (
             <div key={f.title} className="surface-card p-5 flex flex-col gap-3">
               <span
@@ -115,13 +82,11 @@ export default async function HomePage() {
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Template lộ trình nổi bật</h2>
-            <p className="text-sm text-[var(--muted)] mt-1">
-              Chọn mẫu có sẵn và nhân bản về tài khoản chỉ với 1 cú nhấp chuột.
-            </p>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight">{h.featuredTitle}</h2>
+            <p className="text-sm text-[var(--muted)] mt-1">{h.featuredSub}</p>
           </div>
           <Link href="/templates" className="text-sm font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-1">
-            <span>Xem tất cả template</span>
+            <span>{h.viewAll}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
@@ -134,7 +99,7 @@ export default async function HomePage() {
                   {tpl.category}
                 </span>
                 <span className="text-xs font-semibold text-[var(--muted)] tabular">
-                  {tpl.cloneCount} lượt clone
+                  {tpl.cloneCount} {h.usesSuffix}
                 </span>
               </div>
               <h3 className="text-[15.5px] font-bold tracking-tight leading-snug">{tpl.title}</h3>
@@ -142,10 +107,10 @@ export default async function HomePage() {
               <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--muted)]">
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent)]" />
-                  {tpl.examCount} kỳ thi · {tpl.totalHours}h
+                  {tpl.examCount} {h.examsLabel} · {tpl.totalHours}h
                 </span>
                 <Link href="/templates" className="font-semibold text-[var(--accent)] hover:underline">
-                  Dùng mẫu này
+                  {h.useTemplate}
                 </Link>
               </div>
             </article>

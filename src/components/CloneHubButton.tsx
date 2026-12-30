@@ -3,12 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Copy } from "lucide-react";
+import { useLang } from "@/components/LanguageProvider";
 
 export function CloneHubButton({ hubId, isLoggedIn }: { hubId: string; isLoggedIn: boolean }) {
   const router = useRouter();
+  const { t } = useLang();
   const [loading, setLoading] = useState(false);
 
-  async function handleClone() {
+  async function handleSave() {
     if (!isLoggedIn) {
       router.push("/login");
       return;
@@ -30,11 +32,11 @@ export function CloneHubButton({ hubId, isLoggedIn }: { hubId: string; isLoggedI
     <button
       type="button"
       disabled={loading}
-      onClick={handleClone}
+      onClick={handleSave}
       className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer"
     >
       <Copy className="h-3.5 w-3.5" />
-      <span>{loading ? "Đang nhân bản..." : "Clone lộ trình này"}</span>
+      <span>{loading ? t.profile.saving : t.profile.saveToMine}</span>
     </button>
   );
 }

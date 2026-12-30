@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { answersMatch, gradeExamSubmission } from "@/lib/quiz-engine";
 import { Modal } from "@/components/ui/Modal";
+import { useLang } from "@/components/LanguageProvider";
 import type { QuizBank, QuizProgress } from "@/types/domain";
 
 interface QuizRunnerProps {
@@ -37,6 +38,8 @@ export function QuizRunner({
   isLoggedIn,
   onQuizImported,
 }: QuizRunnerProps) {
+  const { t } = useLang();
+  const qz = t.quiz;
   const bank = quiz.bank;
   const [answers, setAnswers] = useState<Record<string, string[]>>(quiz.progress?.answers || {});
   const [wrongIds, setWrongIds] = useState<string[]>(quiz.progress?.wrongIds || []);
@@ -269,7 +272,7 @@ export function QuizRunner({
               className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" />
-              <span>Import JSON đề thi</span>
+              <span>{qz.importJson}</span>
             </button>
           )}
           <button
@@ -286,7 +289,7 @@ export function QuizRunner({
             style={{ color: "var(--danger)" }}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>Đặt lại</span>
+            <span>{qz.reset}</span>
           </button>
         </div>
       </div>
@@ -294,22 +297,22 @@ export function QuizRunner({
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="surface-card p-3.5">
-          <div className="text-xs text-[var(--muted)] font-semibold">Đã làm</div>
+          <div className="text-xs text-[var(--muted)] font-semibold">{qz.done}</div>
           <div className="text-xl font-bold tabular mt-1">
             {doneKeys.length}
             <span className="text-sm text-[var(--muted)] font-semibold">/{bank.questions.length}</span>
           </div>
         </div>
         <div className="surface-card p-3.5">
-          <div className="text-xs text-[var(--muted)] font-semibold">Độ chính xác</div>
+          <div className="text-xs text-[var(--muted)] font-semibold">{qz.accuracy}</div>
           <div className="text-xl font-bold tabular mt-1">{accuracy}</div>
         </div>
         <div className="surface-card p-3.5">
-          <div className="text-xs text-[var(--muted)] font-semibold">Đã lưu</div>
+          <div className="text-xs text-[var(--muted)] font-semibold">{qz.saved}</div>
           <div className="text-xl font-bold tabular mt-1">{bookmarks.length}</div>
         </div>
         <div className="surface-card p-3.5">
-          <div className="text-xs text-[var(--muted)] font-semibold">Câu cần ôn</div>
+          <div className="text-xs text-[var(--muted)] font-semibold">{qz.toReview}</div>
           <div className="text-xl font-bold tabular mt-1">{reviewIds.size}</div>
         </div>
       </div>
@@ -317,9 +320,9 @@ export function QuizRunner({
       {/* Mode Switcher */}
       <div className="inline-flex self-start items-center gap-0.5 rounded-full border border-[var(--border)] p-1 bg-[var(--surface-2)]">
         {[
-          { id: "practice", label: `Luyện tập (${practiceList.length})` },
-          { id: "exam", label: "Thi thử" },
-          { id: "review", label: `Ôn câu sai & lưu (${reviewIds.size})` },
+          { id: "practice", label: `${qz.modePractice} (${practiceList.length})` },
+          { id: "exam", label: qz.modeExam },
+          { id: "review", label: `${qz.modeReview} (${reviewIds.size})` },
         ].map((m) => (
           <button
             key={m.id}
