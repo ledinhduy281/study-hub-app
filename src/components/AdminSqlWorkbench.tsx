@@ -100,10 +100,12 @@ export function AdminSqlWorkbench() {
     URL.revokeObjectURL(url);
   }
 
+  const hasOutput = Boolean(result || error);
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-4">
+    <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-4 lg:min-h-[calc(100vh-210px)] items-stretch">
       {/* Schema Explorer */}
-      <aside className="surface-card p-4 flex flex-col gap-3 max-h-[680px] overflow-y-auto">
+      <aside className="surface-card p-4 flex flex-col gap-3 max-h-[520px] lg:max-h-[calc(100vh-210px)] lg:sticky lg:top-20 overflow-y-auto">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
           <Database className="h-3.5 w-3.5 text-[var(--accent)]" />
           <span>Schema Explorer</span>
@@ -140,8 +142,8 @@ export function AdminSqlWorkbench() {
       </aside>
 
       {/* Editor & Results */}
-      <div className="flex flex-col gap-4 min-w-0">
-        <div className="surface-card p-4 flex flex-col gap-3">
+      <div className="flex flex-col gap-4 min-w-0 h-full">
+        <div className={`surface-card p-4 flex flex-col gap-3 ${hasOutput ? "" : "flex-1"}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold">BigQuery SQL Workbench (Read-Only)</h2>
@@ -194,9 +196,11 @@ export function AdminSqlWorkbench() {
                 execute(false);
               }
             }}
-            rows={10}
+            rows={hasOutput ? 12 : 20}
             spellCheck={false}
-            className="input-field font-mono text-xs leading-relaxed"
+            className={`input-field w-full flex-1 resize-y font-mono text-xs leading-relaxed ${
+              hasOutput ? "min-h-[280px]" : "min-h-[460px]"
+            }`}
           />
 
           <div className="text-[11px] text-[var(--muted)]">
