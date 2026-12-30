@@ -12,7 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import { answersMatch, gradeExamSubmission } from "@/lib/quiz-engine";
-import { Modal } from "@/components/ui/Modal";
+import { QuizImportModal } from "@/components/QuizImportModal";
 import { useLang } from "@/components/LanguageProvider";
 import type { QuizBank, QuizProgress } from "@/types/domain";
 
@@ -70,11 +70,8 @@ export function QuizRunner({
     onlyWrong: boolean;
   } | null>(null);
 
-  // Import JSON modal state
+  // Import quiz modal state
   const [openImport, setOpenImport] = useState(false);
-  const [importText, setImportText] = useState("");
-  const [importError, setImportError] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
 
   // Reset internal state when switching quiz bank
   useEffect(() => {
@@ -227,29 +224,6 @@ export function QuizRunner({
     });
   }
 
-  async function handleImportQuiz(e: React.FormEvent) {
-    e.preventDefault();
-    setImporting(true);
-    setImportError(null);
-    try {
-      const parsedJson = JSON.parse(importText);
-      const res = await fetch("/api/quizzes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hubId, isPublic: true, rawBank: parsedJson }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "File JSON đề thi không hợp lệ.");
-      onQuizImported(data.quiz);
-      setOpenImport(false);
-      setImportText("");
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : "Lỗi đọc JSON.");
-    } finally {
-      setImporting(false);
-    }
-  }
-
   const doneKeys = Object.keys(answers);
   const correctCount = doneKeys.filter((id) => {
     const q = qMap.get(id);
@@ -272,7 +246,7 @@ export function QuizRunner({
               className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" />
-              <span>{qz.importJson}</span>
+              <span>Tải / Nhập đề</span>
             </button>
           )}
           <button
@@ -927,36 +901,12 @@ export function QuizRunner({
         </div>
       )}
 
-      <Modal
+      <QuizImportModal
         open={openImport}
         onClose={() => setOpenImport(false)}
-        title="Import bộ đề trắc nghiệm (JSON)"
-        subtitle="Dán JSON theo định dạng { title, questions: [{ id, domain, question, options, answer, explanation }] }"
-      >
-        <form onSubmit={handleImportQuiz} className="flex flex-col gap-3">
-          <textarea
-            rows={10}
-            required
-            value={importText}
-            onChange={(e) => setImportText(e.target.value)}
-            placeholder={`{\n  "title": "AWS SAA Quick Quiz",\n  "questions": [\n    {\n      "id": "Q1",\n      "domain": "Security",\n      "question": "Which service stores database credentials securely?",\n      "options": { "A": "Secrets Manager", "B": "S3" },\n      "answer": ["A"],\n      "explanation": "AWS Secrets Manager hỗ trợ mã hóa & tự động rotate secrets."\n    }\n  ]\n}`}
-            className="input-field font-mono text-xs"
-          />
-          {importError && (
-            <div className="rounded-lg px-3 py-2 text-xs font-medium" style={{ background: "var(--danger-soft)", color: "var(--danger)" }}>
-              {importError}
-            </div>
-          )}
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setOpenImport(false)} className="btn-secondary rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer">
-              Hủy
-            </button>
-            <button type="submit" disabled={importing} className="btn-primary rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer">
-              {importing ? "Đang kiểm tra & lưu..." : "Lưu bộ đề"}
-            </button>
-          </div>
-        </form>
-      </Modal>
+        hubId={hubId}
+        onQuizImported={onQuizImported}
+      />
     </div>
   );
 }

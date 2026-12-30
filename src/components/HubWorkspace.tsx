@@ -17,12 +17,15 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Upload,
   X,
 } from "lucide-react";
 import { QuizRunner } from "@/components/QuizRunner";
+import { QuizImportModal, downloadSampleQuizCsv } from "@/components/QuizImportModal";
 import { Modal } from "@/components/ui/Modal";
 import { useLang } from "@/components/LanguageProvider";
 import { getCategoryLabel } from "@/lib/categories";
+import { getCertPracticeRecommendations } from "@/lib/cert-resources";
 import type { QuizBank, StudyHubDetail } from "@/types/domain";
 
 interface HubWorkspaceProps {
@@ -114,6 +117,7 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
   const [activeQuizIdx, setActiveQuizIdx] = useState(0);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [openQuizImport, setOpenQuizImport] = useState(false);
   const [pinnedFocusDayId, setPinnedFocusDayId] = useState<string | null>(() =>
     getInitialFocusDayId(initialHub)
   );
@@ -196,6 +200,7 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
   const [taskHours, setTaskHours] = useState(1.5);
 
   const examMap = useMemo(() => new Map(hub.exams.map((e) => [e.id, e])), [hub.exams]);
+  const certRecs = useMemo(() => getCertPracticeRecommendations(hub), [hub]);
 
   const stats = useMemo(() => {
     const allTasks = hub.days.flatMap((d) => d.tasks);
@@ -1030,45 +1035,198 @@ export function HubWorkspace({ initialHub, canEdit, isLoggedIn }: HubWorkspacePr
       {/* TAB 4: QUIZ */}
       {tab === "quiz" && (
         <div className="flex flex-col gap-4">
-          {hub.quizzes.length > 1 && (
-            <div className="flex flex-wrap gap-2">
-              {hub.quizzes.map((q, i) => (
+          {hub.quizzes.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {hub.quizzes.length > 1 &&
+                  hub.quizzes.map((q, i) => (
+                    <button
+                      key={q.bank.id}
+                      type="button"
+                      onClick={() => setActiveQuizIdx(i)}
+                      className="rounded-full px-3 py-1.5 text-xs font-semibold border cursor-pointer"
+                      style={
+                        activeQuizIdx === i
+                          ? { background: "var(--accent)", borderColor: "var(--accent)", color: "var(--accent-text)" }
+                          : { background: "var(--bg)", borderColor: "var(--border)", color: "var(--muted)" }
+                      }
+                    >
+                      {q.bank.title} ({q.bank.questions.length} câu)
+                    </button>
+                  ))}
+              </div>
+              {canEdit && hub.quizzes.length > 1 && (
                 <button
-                  key={q.bank.id}
                   type="button"
-                  onClick={() => setActiveQuizIdx(i)}
-                  className="rounded-full px-3 py-1.5 text-xs font-semibold border cursor-pointer"
-                  style={
-                    activeQuizIdx === i
-                      ? { background: "var(--accent)", borderColor: "var(--accent)", color: "var(--accent-text)" }
-                      : { background: "var(--bg)", borderColor: "var(--border)", color: "var(--muted)" }
-                  }
+                  onClick={() => setOpenQuizImport(true)}
+                  className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
                 >
-                  {q.bank.title} ({q.bank.questions.length} câu)
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{lang === "en" ? "Add quiz" : "Thêm bộ đề"}</span>
                 </button>
-              ))}
+              )}
             </div>
           )}
 
           {hub.quizzes.length === 0 ? (
-            <div className="surface-card p-8 text-center text-sm text-[var(--muted)] flex flex-col items-center gap-3">
-              <p>{h.noQuiz}</p>
+            <div className="flex flex-col gap-4">
+              {certRecs.isCertHub && (
+                <section className="surface-card p-5 flex flex-col gap-4">
+                  <div>
+                    <h3 className="text-base font-bold tracking-tight">
+                      {lang === "en"
+                        ? "Recommended practice exam sources"
+                        : "Gợi ý nguồn luyện đề chứng chỉ"}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[var(--muted)] mt-1">
+                      {lang === "en"
+                        ? `This roadmap tracks certification exam(s) (${certRecs.vendorLabel}). Practice directly on these free platforms:`
+                        : `Lộ trình này là ôn thi chứng chỉ (${certRecs.vendorLabel}) — bạn có thể luyện đề miễn phí ngay tại:`}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {certRecs.sources.map((src) => (
+                      <a
+                        key={src.id}
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4 flex flex-col gap-2 hover:border-[var(--accent)] transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[var(--text)] group-hover:text-[var(--accent)] inline-flex items-center gap-1.5">
+                            <span>{src.name}</span>
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="rounded-full px-2 py-0.5 text-[10.5px] font-bold bg-[var(--accent-soft)] text-[var(--accent)]">
+                            {src.badge}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[var(--muted)] leading-relaxed">
+                          {lang === "en" ? src.summaryEn : src.summaryVi}
+                        </p>
+                        {src.examHints.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {src.examHints.map((hint) => (
+                              <span
+                                key={hint}
+                                className="rounded-full px-2 py-0.5 text-[10.5px] font-semibold bg-[var(--surface-2)] text-[var(--muted)]"
+                              >
+                                {hint}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </a>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section className="surface-card p-6 sm:p-8 text-center flex flex-col items-center gap-3">
+                <span
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border"
+                  style={{
+                    background: "var(--accent-soft)",
+                    color: "var(--accent)",
+                    borderColor: "color-mix(in srgb, var(--accent) 22%, transparent)",
+                  }}
+                >
+                  <Upload className="h-5 w-5" />
+                </span>
+                <h3 className="text-base font-bold tracking-tight">
+                  {certRecs.isCertHub
+                    ? lang === "en"
+                      ? "Or upload your own quiz bank (CSV / DOCX / PDF)"
+                      : "Hoặc tải bộ đề trắc nghiệm của riêng bạn (CSV / DOCX / PDF)"
+                    : lang === "en"
+                      ? "Upload a quiz file from your study material"
+                      : "Tải đề kiểm tra từ file tài liệu (CSV / DOCX / PDF)"}
+                </h3>
+                <p className="text-xs sm:text-sm text-[var(--muted)] max-w-xl leading-relaxed">
+                  {lang === "en"
+                    ? "Upload a .csv, .docx, .pdf, .txt, .md, or .json file containing questions & answers (free, zero AI hallucinations) to unlock practice mode, timed mock exams, and progress tracking."
+                    : "Để đảm bảo chất lượng câu hỏi chính xác & miễn phí ($0), bạn chỉ cần tải lên file .csv, .docx, .pdf, .txt, .md hoặc .json có câu hỏi + đáp án — web tự động dựng bài luyện tập, thi thử tính giờ và lưu tiến độ."}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => setOpenQuizImport(true)}
+                      className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer"
+                    >
+                      <Upload className="h-4 w-4" />
+                      <span>
+                        {lang === "en"
+                          ? "Upload quiz (CSV / DOCX / PDF)"
+                          : "Tải file đề (CSV / DOCX / PDF)"}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={downloadSampleQuizCsv}
+                    className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>{lang === "en" ? "Download sample CSV" : "Tải file mẫu CSV"}</span>
+                  </button>
+                </div>
+              </section>
             </div>
           ) : (
-            <QuizRunner
-              quiz={hub.quizzes[Math.min(activeQuizIdx, hub.quizzes.length - 1)]}
-              hubId={hub.id}
-              canEdit={canEdit}
-              isLoggedIn={isLoggedIn}
-              onQuizImported={(newBank: QuizBank) => {
-                setHub((prev) => ({
-                  ...prev,
-                  quizzes: [...prev.quizzes, { bank: newBank, progress: null }],
-                }));
-                setActiveQuizIdx(hub.quizzes.length);
-              }}
-            />
+            <>
+              <QuizRunner
+                quiz={hub.quizzes[Math.min(activeQuizIdx, hub.quizzes.length - 1)]}
+                hubId={hub.id}
+                canEdit={canEdit}
+                isLoggedIn={isLoggedIn}
+                onQuizImported={(newBank: QuizBank) => {
+                  setHub((prev) => ({
+                    ...prev,
+                    quizzes: [...prev.quizzes, { bank: newBank, progress: null }],
+                  }));
+                  setActiveQuizIdx(hub.quizzes.length);
+                }}
+              />
+              {certRecs.isCertHub && (
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+                  <span>
+                    {lang === "en"
+                      ? `Need more ${certRecs.vendorLabel} practice questions?`
+                      : `Cần thêm đề luyện ${certRecs.vendorLabel}?`}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-3 font-semibold">
+                    {certRecs.sources.map((src) => (
+                      <a
+                        key={src.id}
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
+                      >
+                        <span>{src.name}</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
+
+          <QuizImportModal
+            open={openQuizImport}
+            onClose={() => setOpenQuizImport(false)}
+            hubId={hub.id}
+            onQuizImported={(newBank: QuizBank) => {
+              setHub((prev) => ({
+                ...prev,
+                quizzes: [...prev.quizzes, { bank: newBank, progress: null }],
+              }));
+              setActiveQuizIdx(hub.quizzes.length);
+            }}
+          />
         </div>
       )}
 
