@@ -8,7 +8,7 @@ import { MESSAGES } from "@/lib/i18n/messages";
 import { getCategoryLabel } from "@/lib/categories";
 import { addDaysISO, generateSchedule } from "@/lib/scheduler";
 import { UseTemplateButton } from "@/components/UseTemplateButton";
-import type { Exam } from "@/types/domain";
+import type { CurriculumDomain, Exam } from "@/types/domain";
 
 export default async function TemplateDetailPage({
   params,
@@ -51,6 +51,25 @@ export default async function TemplateDetailPage({
     position: idx,
   }));
 
+  const previewDomains: CurriculumDomain[] = (tpl.payload.exams || []).flatMap((ex, idx) =>
+    (ex.domains || []).map((dom, dIdx) => ({
+      id: `preview-dom-${idx}-${dIdx}`,
+      hubId: "preview",
+      examId: `preview-ex-${idx}`,
+      title: dom.title,
+      resourceUrl: dom.resourceUrl || null,
+      resourceLabel: dom.resourceLabel || null,
+      labDescription: dom.labDescription || null,
+      lessons: (dom.lessons || []).map((label, lIdx) => ({
+        id: `l${lIdx + 1}`,
+        label,
+        done: false,
+      })),
+      note: "",
+      position: dIdx,
+    }))
+  );
+
   const examMap = new Map(previewExams.map((e) => [e.id, e]));
   const previewDays = generateSchedule({
     hubId: "preview",
@@ -59,6 +78,7 @@ export default async function TemplateDetailPage({
     weekendHours: tpl.payload.weekendHours || 4,
     restRanges: [],
     exams: previewExams,
+    domains: previewDomains,
   }).slice(0, 14);
 
   return (
