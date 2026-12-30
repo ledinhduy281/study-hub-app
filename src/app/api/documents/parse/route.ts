@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { handleApiError } from "@/lib/api-error";
 import { recordAppEvent } from "@/lib/telemetry";
+import { recordSreMetric } from "@/lib/sre";
 import {
   MAX_UPLOAD_BYTES,
   parseTextToStudySections,
@@ -57,12 +58,20 @@ export async function POST(request: Request) {
           title,
           pace,
         });
-        await recordAppEvent({
-          eventName: "document_parsed",
-          userId: user.id,
-          path: "/dashboard",
-          metadata: { sourceType: parsed.sourceType, sections: parsed.sections.length, pace },
-        });
+        await Promise.all([
+          recordAppEvent({
+            eventName: "document_parsed",
+            userId: user.id,
+            path: "/dashboard",
+            metadata: { sourceType: parsed.sourceType, sections: parsed.sections.length, pace },
+          }),
+          recordSreMetric({
+            route: "/api/documents/parse",
+            method: "POST",
+            statusCode: 200,
+            latencyMs: 0,
+          }),
+        ]);
         return NextResponse.json({ parsed });
       } catch (parseErr) {
         const message =

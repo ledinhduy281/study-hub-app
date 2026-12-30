@@ -24,3 +24,7 @@ UNION ALL
 SELECT 'silver', 'stg_audit_logs', COUNT(*), MAX(created_at) FROM ${ref("stg_audit_logs")}
 UNION ALL
 SELECT 'silver', 'stg_curriculum_domains', COUNT(*), MAX(_ingested_at) FROM ${ref("stg_curriculum_domains")}
+UNION ALL
+SELECT 'gold', 'fact_sre_requests', COUNT(*), MAX(created_at) FROM ${ref("fact_sre_requests")}
+UNION ALL
+SELECT 'gold', 'mart_sre_golden_signals', COUNT(*), MAX(last_sampled_at) FROM ${ref("mart_sre_golden_signals")}

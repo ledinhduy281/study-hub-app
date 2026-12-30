@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth/session";
 import { createHub, listHubSummaries } from "@/lib/data/repository";
 import { handleApiError } from "@/lib/api-error";
 import { recordAppEvent } from "@/lib/telemetry";
+import { recordSreMetric } from "@/lib/sre";
 
 const CreateHubSchema = z.object({
   title: z.string().min(2).max(120),
@@ -68,6 +69,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const started = performance.now();
   try {
     const user = await requireUser();
     const body = CreateHubSchema.parse(await request.json());
@@ -78,16 +80,31 @@ export async function POST(request: Request) {
         mapUrl: ex.mapUrl || undefined,
       })),
     });
-    await recordAppEvent({
-      eventName: body.exams.every((e) => e.code === "GOAL") ? "self_study_hub_created" : "exam_hub_created",
-      userId: user.id,
-      hubId: hub.id,
-      category: hub.category,
-      path: `/hubs/${hub.slug}`,
-      metadata: { examCount: body.exams.length },
-    });
+    await Promise.all([
+      recordAppEvent({
+        eventName: body.exams.every((e) => e.code === "GOAL") ? "self_study_hub_created" : "exam_hub_created",
+        userId: user.id,
+        hubId: hub.id,
+        category: hub.category,
+        path: `/hubs/${hub.slug}`,
+        metadata: { examCount: body.exams.length },
+      }),
+      recordSreMetric({
+        route: "/api/hubs",
+        method: "POST",
+        statusCode: 201,
+        latencyMs: performance.now() - started,
+      }),
+    ]);
     return NextResponse.json({ hub }, { status: 201 });
   } catch (err) {
-    return handleApiError(err);
+    const res = handleApiError(err);
+    await recordSreMetric({
+      route: "/api/hubs",
+      method: "POST",
+      statusCode: res.status,
+      latencyMs: performance.now() - started,
+    });
+    return res;
   }
 }

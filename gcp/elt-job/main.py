@@ -173,6 +173,18 @@ TABLE_SCHEMAS = {
         bigquery.SchemaField("created_at", "STRING"),
         bigquery.SchemaField("_ingested_at", "STRING"),
     ],
+    "sre_http_metrics": [
+        bigquery.SchemaField("id", "STRING"),
+        bigquery.SchemaField("service", "STRING"),
+        bigquery.SchemaField("route", "STRING"),
+        bigquery.SchemaField("method", "STRING"),
+        bigquery.SchemaField("status_code", "INT64"),
+        bigquery.SchemaField("latency_ms", "INT64"),
+        bigquery.SchemaField("is_error", "BOOL"),
+        bigquery.SchemaField("source", "STRING"),
+        bigquery.SchemaField("created_at", "STRING"),
+        bigquery.SchemaField("_ingested_at", "STRING"),
+    ],
 }
 
 

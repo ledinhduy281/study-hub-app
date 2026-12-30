@@ -24,6 +24,9 @@ if [[ "${CONFIRM}" != "DELETE-STUDYHUB-GCP" ]]; then
 fi
 
 gcloud scheduler jobs delete studyhub-elt-schedule --location="$REGION" --project="$PROJECT" --quiet || true
+gcloud logging metrics delete studyhub_elt_failure_count --project="$PROJECT" --quiet || true
+gcloud logging metrics delete studyhub_admin_5xx_count --project="$PROJECT" --quiet || true
+gcloud logging sinks update _Default --project="$PROJECT" --remove-exclusions=studyhub-drop-health-chatter --quiet 2>/dev/null || true
 gcloud run services delete studyhub-admin-api --region="$REGION" --project="$PROJECT" --quiet || true
 gcloud run jobs delete studyhub-elt-ingest --region="$REGION" --project="$PROJECT" --quiet || true
 gcloud dataform repositories delete studyhub-warehouse --location="$REGION" --project="$PROJECT" --force --quiet 2>/dev/null || true

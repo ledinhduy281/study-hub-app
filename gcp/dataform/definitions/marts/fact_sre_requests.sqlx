@@ -1,0 +1,23 @@
+config {
+  type: "table",
+  schema: "studyhub_marts",
+  name: "fact_sre_requests",
+  description: "HTTP request and synthetic probe SLI fact table partitioned by request_date.",
+  bigquery: {
+    partitionBy: "request_date",
+    clusterBy: ["service", "route"]
+  }
+}
+
+SELECT
+  metric_id,
+  service,
+  route,
+  method,
+  status_code,
+  latency_ms,
+  is_error,
+  source,
+  created_at,
+  request_date
+FROM ${ref("stg_sre_http_metrics")}

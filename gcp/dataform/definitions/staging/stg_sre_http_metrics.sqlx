@@ -1,0 +1,22 @@
+config {
+  type: "view",
+  schema: "studyhub_staging",
+  name: "stg_sre_http_metrics",
+  description: "Cleaned and deduplicated HTTP SLI and synthetic probe metrics."
+}
+
+SELECT
+  TRIM(SAFE_CAST(id AS STRING)) AS metric_id,
+  COALESCE(NULLIF(TRIM(SAFE_CAST(service AS STRING)), ''), 'vercel-app') AS service,
+  COALESCE(NULLIF(TRIM(SAFE_CAST(route AS STRING)), ''), '/') AS route,
+  COALESCE(NULLIF(UPPER(TRIM(SAFE_CAST(method AS STRING))), ''), 'GET') AS method,
+  COALESCE(SAFE_CAST(status_code AS INT64), 500) AS status_code,
+  GREATEST(0, COALESCE(SAFE_CAST(latency_ms AS INT64), 0)) AS latency_ms,
+  COALESCE(SAFE_CAST(is_error AS BOOL), FALSE) OR COALESCE(SAFE_CAST(status_code AS INT64), 500) >= 500 AS is_error,
+  COALESCE(NULLIF(TRIM(SAFE_CAST(source AS STRING)), ''), 'app') AS source,
+  SAFE_CAST(created_at AS TIMESTAMP) AS created_at,
+  DATE(SAFE_CAST(created_at AS TIMESTAMP)) AS request_date,
+  SAFE_CAST(_ingested_at AS TIMESTAMP) AS _ingested_at
+FROM ${ref("sre_http_metrics")}
+WHERE id IS NOT NULL AND TRIM(SAFE_CAST(id AS STRING)) != ''
+QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY SAFE_CAST(_ingested_at AS TIMESTAMP) DESC) = 1

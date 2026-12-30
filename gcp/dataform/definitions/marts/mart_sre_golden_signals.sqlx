@@ -1,0 +1,22 @@
+config {
+  type: "table",
+  schema: "studyhub_marts",
+  name: "mart_sre_golden_signals",
+  description: "Four Golden Signals rollup per service and route (last 30 days)."
+}
+
+SELECT
+  service,
+  route,
+  COUNT(*) AS requests,
+  COUNTIF(is_error) AS errors,
+  ROUND(SAFE_DIVIDE(COUNT(*) - COUNTIF(is_error), NULLIF(COUNT(*), 0)) * 100, 3) AS availability_pct,
+  ROUND(SAFE_DIVIDE(COUNTIF(is_error), NULLIF(COUNT(*), 0)) * 100, 3) AS error_rate_pct,
+  APPROX_QUANTILES(latency_ms, 100)[OFFSET(50)] AS p50_latency_ms,
+  APPROX_QUANTILES(latency_ms, 100)[OFFSET(95)] AS p95_latency_ms,
+  APPROX_QUANTILES(latency_ms, 100)[OFFSET(99)] AS p99_latency_ms,
+  MAX(created_at) AS last_sampled_at
+FROM ${ref("fact_sre_requests")}
+WHERE request_date >= DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 30 DAY)
+GROUP BY service, route
+ORDER BY requests DESC, route
