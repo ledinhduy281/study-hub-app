@@ -58,7 +58,8 @@ def split_base64_chunks(raw_bytes: bytes, chunk_size: int = RAW_CHUNK_BYTES) -> 
 
 def build_dbt_lineage_summary(target_dir: Path = DBT_TARGET_DIR) -> dict[str, Any]:
     manifest_path = target_dir / "manifest.json"
-    results_path = target_dir / "run_results.json"
+    build_results_path = target_dir / "build_results.json"
+    results_path = build_results_path if build_results_path.exists() else (target_dir / "run_results.json")
     summary: dict[str, Any] = {
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "models": [],

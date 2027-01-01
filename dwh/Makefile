@@ -11,7 +11,7 @@ ingest:
 	$(PYTHON) ingest.py
 
 build:
-	cd $(DBT_DIR) && DUCKDB_PATH=$(DUCKDB_PATH) dbt build --profiles-dir .
+	cd $(DBT_DIR) && DUCKDB_PATH=$(DUCKDB_PATH) dbt build --profiles-dir . && cp target/run_results.json target/build_results.json
 
 test:
 	cd $(DBT_DIR) && DUCKDB_PATH=$(DUCKDB_PATH) dbt test --profiles-dir .

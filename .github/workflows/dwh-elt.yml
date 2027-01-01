@@ -77,7 +77,7 @@ jobs:
 
       - name: Run dbt build (Silver OBT + Gold Marts + All Tests)
         working-directory: dwh/dbt
-        run: dbt build --profiles-dir .
+        run: dbt build --profiles-dir . && cp target/run_results.json target/build_results.json
 
       - name: Generate dbt Docs & Lineage Manifest
         working-directory: dwh/dbt
