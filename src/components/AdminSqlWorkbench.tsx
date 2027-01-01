@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Database, Download, Play, SearchCode, Table2 } from "lucide-react";
-import { ADVANCED_SQL_PRESETS } from "@/lib/sql-guard";
+import { ADVANCED_SQL_PRESETS, DUCKDB_SQL_PRESETS } from "@/lib/sql-guard";
 
 interface SchemaDataset {
   dataset: string;
@@ -11,8 +11,10 @@ interface SchemaDataset {
 
 interface QueryResult {
   dryRun?: boolean;
+  provider?: "gcp" | "zero_cost";
   gcpDisabled?: boolean;
   jobId?: string;
+  planText?: string;
   columns?: string[];
   rows?: Array<Record<string, unknown>>;
   rowCount?: number;
@@ -33,6 +35,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function AdminSqlWorkbench() {
+  const [provider, setProvider] = useState<"gcp" | "zero_cost">("gcp");
   const [datasets, setDatasets] = useState<SchemaDataset[]>([]);
   const [project, setProject] = useState("erudite-skill-273102");
   const [sql, setSql] = useState(ADVANCED_SQL_PRESETS[0].sql);
@@ -41,18 +44,31 @@ export function AdminSqlWorkbench() {
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const isZeroCost = provider === "zero_cost";
+  const presets = isZeroCost ? DUCKDB_SQL_PRESETS : ADVANCED_SQL_PRESETS;
+
   useEffect(() => {
-    fetch("/api/admin/sql")
+    fetch("/api/admin/sql", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
-        if (d.gcpDisabled) {
-          setSchemaErr("GCP Kill Switch đang tắt — không thể tải schema BigQuery.");
-          return;
+        if (d.provider === "zero_cost") {
+          setProvider("zero_cost");
+          setSql(DUCKDB_SQL_PRESETS[0].sql);
+          if (d.snapshotMissing) {
+            setSchemaErr("Chưa có snapshot DuckDB. Hãy chạy GitHub Actions dwh-elt.yml.");
+            return;
+          }
+        } else {
+          setProvider("gcp");
+          if (d.gcpDisabled) {
+            setSchemaErr("GCP Kill Switch đang tắt — không thể tải schema BigQuery.");
+            return;
+          }
         }
         if (d.datasets) setDatasets(d.datasets);
         if (d.project) setProject(d.project);
       })
-      .catch(() => setSchemaErr("Không thể tải schema từ BigQuery."));
+      .catch(() => setSchemaErr("Không thể tải schema từ Data Warehouse."));
   }, []);
 
   async function execute(dryRun: boolean) {
@@ -68,7 +84,7 @@ export function AdminSqlWorkbench() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || data.detail || "Lỗi thực thi truy vấn.");
       if (data.gcpDisabled) {
-        setError("GCP Kill Switch đang tắt — hãy bật lại ở tab GCP Pipeline để chạy SQL.");
+        setError("GCP Kill Switch đang tắt — hãy chuyển sang Zero-Cost DuckDB hoặc bật lại GCP.");
         return;
       }
       setResult(data);
@@ -95,7 +111,7 @@ export function AdminSqlWorkbench() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "studyhub-bq-result.csv";
+    a.download = isZeroCost ? "studyhub-duckdb-result.csv" : "studyhub-bq-result.csv";
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -123,7 +139,13 @@ export function AdminSqlWorkbench() {
                 <div className="pl-4 py-1 flex flex-col gap-0.5">
                   <button
                     type="button"
-                    onClick={() => setSql(`SELECT *\nFROM \`${project}.${ds.dataset}.${tbl.name}\`\nLIMIT 50`)}
+                    onClick={() =>
+                      setSql(
+                        isZeroCost
+                          ? `SELECT *\nFROM ${ds.dataset}.${tbl.name}\nLIMIT 50`
+                          : `SELECT *\nFROM \`${project}.${ds.dataset}.${tbl.name}\`\nLIMIT 50`
+                      )
+                    }
                     className="text-left text-[10.5px] font-semibold text-[var(--accent)] hover:underline cursor-pointer mb-0.5"
                   >
                     + Chèn SELECT *
@@ -146,9 +168,15 @@ export function AdminSqlWorkbench() {
         <div className={`surface-card p-4 flex flex-col gap-3 ${hasOutput ? "" : "flex-1"}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold">BigQuery SQL Workbench (Read-Only)</h2>
+              <h2 className="text-sm font-bold">
+                {isZeroCost
+                  ? "DuckDB SQL Workbench (Read-Only · $0/query)"
+                  : "BigQuery SQL Workbench (Read-Only)"}
+              </h2>
               <p className="text-[11px] text-[var(--muted)]">
-                Hỗ trợ CTE (<code className="font-mono">WITH</code>), Window Functions, <code className="font-mono">QUALIFY</code>, <code className="font-mono">UNNEST</code> · Chặn DDL/DML · Giới hạn 500 MB/query
+                {isZeroCost
+                  ? "Hỗ trợ CTE (WITH), Window Functions, QUALIFY · enable_external_access=false · Chặn DDL/DML & đọc file ngoài"
+                  : "Hỗ trợ CTE (WITH), Window Functions, QUALIFY, UNNEST · Chặn DDL/DML · Giới hạn 500 MB/query"}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -159,7 +187,7 @@ export function AdminSqlWorkbench() {
                 className="btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer"
               >
                 <SearchCode className="h-3.5 w-3.5" />
-                <span>Dry-run</span>
+                <span>{isZeroCost ? "EXPLAIN" : "Dry-run"}</span>
               </button>
               <button
                 type="button"
@@ -174,7 +202,7 @@ export function AdminSqlWorkbench() {
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {ADVANCED_SQL_PRESETS.map((p) => (
+            {presets.map((p) => (
               <button
                 key={p.id}
                 type="button"
@@ -218,11 +246,20 @@ export function AdminSqlWorkbench() {
         )}
 
         {result?.dryRun && (
-          <div className="surface-card p-4 text-xs flex flex-wrap items-center gap-4">
-            <span className="font-bold text-[var(--accent)]">Dry-run hợp lệ</span>
-            <span className="tabular">Ước tính quét: <strong>{formatBytes(result.bytesProcessed || 0)}</strong></span>
-            <span className="tabular">Chi phí ước tính: <strong>${(result.estimatedCostUsd || 0).toFixed(6)}</strong></span>
-            <span className="tabular text-[var(--muted)]">({result.durationMs} ms)</span>
+          <div className="surface-card p-4 text-xs flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="font-bold text-[var(--accent)]">
+                {isZeroCost ? "EXPLAIN hợp lệ (DuckDB)" : "Dry-run hợp lệ"}
+              </span>
+              <span className="tabular">Ước tính quét: <strong>{formatBytes(result.bytesProcessed || 0)}</strong></span>
+              <span className="tabular">Chi phí ước tính: <strong>${(result.estimatedCostUsd || 0).toFixed(6)}</strong></span>
+              <span className="tabular text-[var(--muted)]">({result.durationMs} ms)</span>
+            </div>
+            {result.planText && (
+              <pre className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
+                {result.planText}
+              </pre>
+            )}
           </div>
         )}
 
@@ -231,11 +268,11 @@ export function AdminSqlWorkbench() {
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-3 text-[var(--muted)] tabular">
                 <span className="font-bold text-[var(--text)]">{result.rowCount ?? 0} rows</span>
-                <span>{formatBytes(result.bytesProcessed || 0)} scanned</span>
+                <span>{isZeroCost ? "$0.00 (local DuckDB)" : `${formatBytes(result.bytesProcessed || 0)} scanned`}</span>
                 <span>{result.durationMs} ms</span>
                 {result.cacheHit && (
                   <span className="rounded-full px-2 py-0.5 font-bold" style={{ background: "var(--done-bg)", color: "var(--done-text)" }}>
-                    Cache Hit
+                    {isZeroCost ? "/tmp Cached" : "Cache Hit"}
                   </span>
                 )}
               </div>

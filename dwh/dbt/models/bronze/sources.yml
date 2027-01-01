@@ -1,0 +1,31 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    description: "Typed Bronze layer extracted from Supabase operational & telemetry tables (zero raw PII)."
+    tables:
+      - name: brz_profiles
+        description: "Learner profiles with email stripped to email_domain + email_hash."
+      - name: brz_study_hubs
+        description: "Study plans/hubs across 8 categories."
+      - name: brz_exams
+        description: "Certification exams and self-study GOAL milestones."
+      - name: brz_schedule_days
+        description: "Daily schedule slots per study hub."
+      - name: brz_schedule_tasks
+        description: "Individual study tasks with duration and completion state."
+      - name: brz_curriculum_domains
+        description: "Curriculum chapters/domains and embedded lessons JSON."
+      - name: brz_quiz_banks
+        description: "Quiz banks from CSV/DOCX/PDF upload, BYOK AI, or external cert guides."
+      - name: brz_quiz_progress
+        description: "Learner answers, bookmarks, and mock exam attempts per quiz."
+      - name: brz_templates
+        description: "Public and draft template catalog."
+      - name: brz_audit_logs
+        description: "Admin & operational audit logs (actor_email stripped to hash)."
+      - name: brz_app_events
+        description: "Application telemetry events (also archived >90d as Parquet)."
+      - name: brz_sre_http_metrics
+        description: "HTTP SLI telemetry samples (also archived >90d as Parquet)."

@@ -1,0 +1,20 @@
+name: studyhub_dwh
+version: "1.0.0"
+config-version: 2
+
+profile: studyhub_dwh
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  studyhub_dwh:
+    silver:
+      +schema: silver
+      +materialized: view
+    gold:
+      +schema: gold
+      +materialized: table

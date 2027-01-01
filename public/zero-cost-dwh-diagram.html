@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Study Hub Studio — Zero-Cost Serverless DWH Architecture (Post-26/01)</title>
+  <style>
+    :root { --bg:#f8f9fa; --card:#fff; --ink:#1f2937; --muted:#64748b; --line:#e2e8f0; --teal:#0f766e; --teal-soft:#ecfdf5; --blue:#2563eb; --blue-soft:#eff6ff; --amber:#d97706; --amber-soft:#fffbeb; --purple:#7c3aed; --purple-soft:#f5f3ff; }
+    * { box-sizing:border-box; }
+    html, body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--ink); font-family:Inter,system-ui,-apple-system,sans-serif; overflow:hidden; }
+    .shell { display:flex; flex-direction:column; width:100%; height:100dvh; padding:12px 16px; gap:10px; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 14px; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+    .title { font-size:14px; font-weight:700; display:flex; align-items:center; gap:8px; }
+    .badge { font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:999px; background:var(--teal-soft); color:var(--teal); border:1px solid #99f6e4; text-transform:uppercase; }
+    .controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .btn { font-size:11.5px; font-weight:600; padding:6px 11px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; }
+    .btn.active { background:var(--teal); color:#fff; border-color:var(--teal); }
+    .canvas { flex:1; min-height:0; background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; display:flex; align-items:center; justify-content:center; padding:8px; }
+    svg { width:100%; height:100%; display:block; }
+    .node { cursor:pointer; transition:opacity .2s ease; }
+    .edge { fill:none; stroke-width:2.2; transition:opacity .2s ease; }
+    .dimmed { opacity:.2; }
+    .inspector { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 14px; font-size:12px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    .inspector strong { color:var(--teal); }
+    .meta { color:var(--muted); font-size:11px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="title">
+        <span>Study Hub Studio — Zero-Cost Serverless DWH</span>
+        <span class="badge">$0.00 / mo forever · Post 2027-01-26</span>
+      </div>
+      <div class="controls">
+        <button class="btn active" data-flow="all" type="button">Full Flow</button>
+        <button class="btn" data-flow="elt" type="button">ELT Pipeline</button>
+        <button class="btn" data-flow="bi" type="button">Admin BI &amp; SQL</button>
+        <button class="btn" data-flow="sre" type="button">SRE &amp; Switch</button>
+        <button class="btn" id="toggleAnim" type="button">Pause Animation</button>
+      </div>
+    </div>
+
+    <div class="canvas">
+      <svg id="svg" viewBox="0 0 1440 660" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f766e"/></marker>
+          <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker>
+          <marker id="arrPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker>
+          <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d97706"/></marker>
+        </defs>
+
+        <!-- Zone Containers -->
+        <rect x="24" y="24" width="290" height="612" rx="16" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+        <text x="42" y="54" font-size="13" font-weight="700" fill="#1e40af">1. Operational OLTP (Free)</text>
+        <text x="42" y="72" font-size="11" fill="#3b82f6">Supabase Postgres · ap-southeast-1</text>
+
+        <rect x="348" y="24" width="380" height="612" rx="16" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5"/>
+        <text x="366" y="54" font-size="13" font-weight="700" fill="#92400e">2. Orchestration &amp; Transform ($0)</text>
+        <text x="366" y="72" font-size="11" fill="#b45309">GitHub Actions Cron · 15 */6 * * * · Python 3.12</text>
+
+        <rect x="762" y="24" width="316" height="612" rx="16" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+        <text x="780" y="54" font-size="13" font-weight="700" fill="#5b21b6">3. Private Lakehouse Store ($0)</text>
+        <text x="780" y="72" font-size="11" fill="#7c3aed">app_auth schema (No PostgREST exposure)</text>
+
+        <rect x="1112" y="24" width="304" height="612" rx="16" fill="#ecfdf5" stroke="#99f6e4" stroke-width="1.5"/>
+        <text x="1130" y="54" font-size="13" font-weight="700" fill="#115e59">4. Serving /admin 24/7 ($0)</text>
+        <text x="1130" y="72" font-size="11" fill="#0f766e">Vercel Hobby · Next.js 15 · sin1</text>
+
+        <!-- Edges -->
+        <path id="e1" class="edge" data-flows="all elt" d="M292 175 L370 175" stroke="#0f766e" marker-end="url(#arrTeal)"/>
+        <path id="e2" class="edge" data-flows="all elt" d="M538 220 L538 270" stroke="#d97706" marker-end="url(#arrAmber)"/>
+        <path id="e3" class="edge" data-flows="all elt" d="M538 380 L538 430" stroke="#d97706" marker-end="url(#arrAmber)"/>
+        <path id="e4" class="edge" data-flows="all elt" d="M706 490 L784 210" stroke="#7c3aed" marker-end="url(#arrPurple)"/>
+        <path id="e5" class="edge" data-flows="all elt" d="M706 505 L784 355" stroke="#7c3aed" marker-end="url(#arrPurple)"/>
+        <path id="e6" class="edge" data-flows="all elt" d="M706 520 L784 505" stroke="#7c3aed" marker-end="url(#arrPurple)"/>
+        <path id="e7" class="edge" data-flows="all bi" d="M1056 190 L1134 190" stroke="#0f766e" marker-end="url(#arrTeal)"/>
+        <path id="e8" class="edge" data-flows="all bi" d="M1056 355 L1134 355" stroke="#2563eb" marker-end="url(#arrBlue)"/>
+        <path id="e9" class="edge" data-flows="all sre" d="M292 495 L1134 505" stroke="#2563eb" stroke-dasharray="6 4" marker-end="url(#arrBlue)"/>
+        <path id="e10" class="edge" data-flows="all sre" d="M292 330 L1134 530" stroke="#0f766e" stroke-dasharray="5 5" marker-end="url(#arrTeal)"/>
+
+        <!-- Animated flow pulses -->
+        <g id="pulses">
+          <circle r="4.5" fill="#0f766e"><animateMotion dur="2.6s" repeatCount="indefinite" path="M292 175 L370 175"/></circle>
+          <circle r="4.5" fill="#d97706"><animateMotion dur="2.2s" repeatCount="indefinite" path="M538 220 L538 270"/></circle>
+          <circle r="4.5" fill="#d97706"><animateMotion dur="2.2s" repeatCount="indefinite" path="M538 380 L538 430"/></circle>
+          <circle r="4.5" fill="#7c3aed"><animateMotion dur="2.8s" repeatCount="indefinite" path="M706 490 L784 210"/></circle>
+          <circle r="4.5" fill="#7c3aed"><animateMotion dur="2.9s" repeatCount="indefinite" path="M706 505 L784 355"/></circle>
+          <circle r="4.5" fill="#0f766e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M1056 190 L1134 190"/></circle>
+          <circle r="4.5" fill="#2563eb"><animateMotion dur="2.6s" repeatCount="indefinite" path="M1056 355 L1134 355"/></circle>
+        </g>
+
+        <!-- Nodes Zone 1 -->
+        <g class="node" data-flows="all elt" data-title="12 OLTP &amp; Telemetry Tables" data-desc="RPC admin_warehouse_export (SECURITY DEFINER, gated by ADMIN_INTERNAL_SECRET) xuất toàn bộ 12 bảng.">
+          <rect x="46" y="110" width="246" height="125" rx="12" fill="#fff" stroke="#60a5fa" stroke-width="1.5"/>
+          <text x="64" y="138" font-size="13" font-weight="700">12 Operational Tables</text>
+          <text x="64" y="159" font-size="11" fill="#475569">profiles · hubs · exams · days · tasks</text>
+          <text x="64" y="177" font-size="11" fill="#475569">domains · quizzes · templates · audit</text>
+          <text x="64" y="195" font-size="11" fill="#475569">app_events · sre_http_metrics</text>
+          <text x="64" y="218" font-size="10.5" font-weight="700" fill="#2563eb">RPC: admin_warehouse_export</text>
+        </g>
+
+        <g class="node" data-flows="all sre" data-title="Dual-Run Switcher Settings" data-desc="app_auth.admin_settings lưu dwh_provider ('gcp' | 'zero_cost') để đổi nguồn live không cần redeploy.">
+          <rect x="46" y="268" width="246" height="120" rx="12" fill="#fff" stroke="#34d399" stroke-width="1.5"/>
+          <text x="64" y="296" font-size="13" font-weight="700">Provider Switcher &amp; State</text>
+          <text x="64" y="318" font-size="11" fill="#475569">app_auth.admin_settings</text>
+          <text x="64" y="336" font-size="11" fill="#475569">dwh_provider: gcp ↔ zero_cost</text>
+          <text x="64" y="354" font-size="11" fill="#475569">zero_cost_last_sync_at / status</text>
+          <text x="64" y="374" font-size="10.5" font-weight="700" fill="#0f766e">1-Click Cutover on 2027-01-26</text>
+        </g>
+
+        <g class="node" data-flows="all sre" data-title="SRE Summary &amp; Probe RPCs" data-desc="admin_sre_summary &amp; admin_record_sre_probe tính trực tiếp Availability, p50/p95/p99, Error Budget &amp; Burn Rate.">
+          <rect x="46" y="420" width="246" height="125" rx="12" fill="#fff" stroke="#60a5fa" stroke-width="1.5"/>
+          <text x="64" y="448" font-size="13" font-weight="700">SRE Telemetry RPCs</text>
+          <text x="64" y="470" font-size="11" fill="#475569">admin_sre_summary (1h/6h/30d)</text>
+          <text x="64" y="488" font-size="11" fill="#475569">admin_record_sre_probe</text>
+          <text x="64" y="506" font-size="11" fill="#475569">Multi-window Burn Rate Alerts</text>
+          <text x="64" y="528" font-size="10.5" font-weight="700" fill="#2563eb">Works with GCP OFF</text>
+        </g>
+
+        <!-- Nodes Zone 2 -->
+        <g class="node" data-flows="all elt" data-title="dwh/ingest.py (PII Strip + Guard)" data-desc="Loại bỏ raw email/password_hash ngay ở Bronze, kiểm tra row count khớp 100%, xuất Bronze &amp; Cold Archive Parquet zstd.">
+          <rect x="370" y="110" width="336" height="110" rx="12" fill="#fff" stroke="#f59e0b" stroke-width="1.5"/>
+          <text x="388" y="138" font-size="13" font-weight="700">dwh/ingest.py — Extract &amp; PII Strip</text>
+          <text x="388" y="160" font-size="11" fill="#475569">email → email_domain + email_hash (SHA-256)</text>
+          <text x="388" y="178" font-size="11" fill="#475569">Typed DuckDB Bronze + ZSTD Parquet export</text>
+          <text x="388" y="198" font-size="10.5" font-weight="700" fill="#b45309">Row-Count Guard · Atomic Swap</text>
+        </g>
+
+        <g class="node" data-flows="all elt" data-title="dbt Core + dbt-duckdb" data-desc="Build 5 Silver OBT views + 9 Gold tables (Cohort, RFM, ABC, SRE, Audit) và chạy toàn bộ data_tests + singular tests.">
+          <rect x="370" y="270" width="336" height="110" rx="12" fill="#fff" stroke="#f59e0b" stroke-width="1.5"/>
+          <text x="388" y="298" font-size="13" font-weight="700">dbt build &amp; dbt docs generate</text>
+          <text x="388" y="320" font-size="11" fill="#475569">Silver OBT (5 views) → Gold Marts (9 tables)</text>
+          <text x="388" y="338" font-size="11" fill="#475569">Tests: reconcile · cohort · SLO · zero-PII</text>
+          <text x="388" y="358" font-size="10.5" font-weight="700" fill="#b45309">Blocks publish on ANY test failure</text>
+        </g>
+
+        <g class="node" data-flows="all elt" data-title="dwh/publish.py &amp; verify.py" data-desc="Nén gzip studyhub_dwh.duckdb thành các chunk &le;450 KB raw, commit atomic và đối soát Parity với GCP BigQuery.">
+          <rect x="370" y="430" width="336" height="120" rx="12" fill="#fff" stroke="#f59e0b" stroke-width="1.5"/>
+          <text x="388" y="458" font-size="13" font-weight="700">publish.py &amp; verify.py</text>
+          <text x="388" y="480" font-size="11" fill="#475569">Upload dashboard_snapshot + sql_schema JSON</text>
+          <text x="388" y="498" font-size="11" fill="#475569">Gzip DuckDB → chunked base64 → commit</text>
+          <text x="388" y="516" font-size="11" fill="#475569">Cold Archive &gt;90d Parquet partitions</text>
+          <text x="388" y="536" font-size="10.5" font-weight="700" fill="#b45309">Dual-Run Parity Check vs BigQuery</text>
+        </g>
+
+        <!-- Nodes Zone 3 -->
+        <g class="node" data-flows="all elt bi" data-title="JSON Artifact Store" data-desc="Lưu dashboard_snapshot, sql_schema và dbt_lineage trong app_auth.dwh_artifacts cho tốc độ đọc BI &lt;30ms.">
+          <rect x="784" y="130" width="272" height="120" rx="12" fill="#fff" stroke="#a78bfa" stroke-width="1.5"/>
+          <text x="802" y="158" font-size="13" font-weight="700">JSON Snapshot Artifacts</text>
+          <text x="802" y="180" font-size="11" fill="#475569">• dashboard_snapshot (~25 KB)</text>
+          <text x="802" y="198" font-size="11" fill="#475569">• sql_schema (gold/silver/bronze)</text>
+          <text x="802" y="216" font-size="11" fill="#475569">• dbt_lineage (manifest + tests)</text>
+          <text x="802" y="236" font-size="10.5" font-weight="700" fill="#7c3aed">Sub-30ms BI Load</text>
+        </g>
+
+        <g class="node" data-flows="all elt bi" data-title="DuckDB Binary Blob Chunks" data-desc="Lưu studyhub_dwh.duckdb.gz trong app_auth.dwh_blob_chunks; commit atomic đổi version_sha và tự xóa chunk cũ.">
+          <rect x="784" y="295" width="272" height="120" rx="12" fill="#fff" stroke="#a78bfa" stroke-width="1.5"/>
+          <text x="802" y="323" font-size="13" font-weight="700">duckdb_latest (Chunked)</text>
+          <text x="802" y="345" font-size="11" fill="#475569">app_auth.dwh_blob_chunks</text>
+          <text x="802" y="363" font-size="11" fill="#475569">gzip + base64 (&le;450 KB raw/chunk)</text>
+          <text x="802" y="381" font-size="11" fill="#475569">Atomic commit by version_sha</text>
+          <text x="802" y="401" font-size="10.5" font-weight="700" fill="#7c3aed">Cached in Vercel /tmp</text>
+        </g>
+
+        <g class="node" data-flows="all elt" data-title="Cold Archive Parquet (&gt;90d)" data-desc="Tách và nén zstd các sự kiện app_events &amp; sre_http_metrics cũ hơn 90 ngày theo phân vùng tháng dt=YYYY-MM.">
+          <rect x="784" y="455" width="272" height="100" rx="12" fill="#fff" stroke="#a78bfa" stroke-width="1.5"/>
+          <text x="802" y="483" font-size="13" font-weight="700">Cold Archive Parquet</text>
+          <text x="802" y="505" font-size="11" fill="#475569">archive_app_events_YYYY-MM</text>
+          <text x="802" y="523" font-size="11" fill="#475569">archive_sre_http_metrics_YYYY-MM</text>
+          <text x="802" y="542" font-size="10.5" font-weight="700" fill="#7c3aed">ZSTD &gt;90 days</text>
+        </g>
+
+        <!-- Nodes Zone 4 -->
+        <g class="node" data-flows="all bi" data-title="Analytics BI (/api/admin/analytics)" data-desc="Hiển thị KPI, Xu hướng, ABC Pareto, RFM Segments, Cohort Retention Heatmap và bảng Đối soát Medallion.">
+          <rect x="1134" y="130" width="260" height="120" rx="12" fill="#fff" stroke="#14b8a6" stroke-width="1.5"/>
+          <text x="1152" y="158" font-size="13" font-weight="700">Analytics BI Dashboard</text>
+          <text x="1152" y="180" font-size="11" fill="#475569">KPIs · Trends · ABC Categories</text>
+          <text x="1152" y="198" font-size="11" fill="#475569">RFM Segments · Cohort Heatmap</text>
+          <text x="1152" y="216" font-size="11" fill="#475569">Reconciliation Audit (PASS)</text>
+          <text x="1152" y="236" font-size="10.5" font-weight="700" fill="#0f766e">/api/admin/analytics</text>
+        </g>
+
+        <g class="node" data-flows="all bi" data-title="DuckDB SQL Workbench" data-desc="@duckdb/node-api chạy chế độ READ_ONLY + enable_external_access=false trên /tmp/studyhub_dwh_&lt;sha&gt;.duckdb ($0/query).">
+          <rect x="1134" y="295" width="260" height="120" rx="12" fill="#fff" stroke="#14b8a6" stroke-width="1.5"/>
+          <text x="1152" y="323" font-size="13" font-weight="700">SQL Workbench ($0/query)</text>
+          <text x="1152" y="345" font-size="11" fill="#475569">@duckdb/node-api READ_ONLY</text>
+          <text x="1152" y="363" font-size="11" fill="#475569">CTE · Window · QUALIFY · EXPLAIN</text>
+          <text x="1152" y="381" font-size="11" fill="#475569">enable_external_access = false</text>
+          <text x="1152" y="401" font-size="10.5" font-weight="700" fill="#0f766e">/api/admin/sql (isolated bundle)</text>
+        </g>
+
+        <g class="node" data-flows="all sre" data-title="SRE Probe &amp; Switch Console" data-desc="Kiểm tra 4 SLO (Availability, p95, ELT Freshness, dbt Quality), chạy probe từ Vercel sin1 và chuyển provider 1-click.">
+          <rect x="1134" y="455" width="260" height="110" rx="12" fill="#fff" stroke="#14b8a6" stroke-width="1.5"/>
+          <text x="1152" y="483" font-size="13" font-weight="700">SRE &amp; DWH Switch</text>
+          <text x="1152" y="505" font-size="11" fill="#475569">4 SLOs + Synthetic Probe (sin1)</text>
+          <text x="1152" y="523" font-size="11" fill="#475569">gcp ↔ zero_cost live toggle</text>
+          <text x="1152" y="544" font-size="10.5" font-weight="700" fill="#0f766e">/api/admin/sre &amp; kill-switch</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="inspector">
+      <div id="info">Nhấn vào bất kỳ thành phần nào trên sơ đồ để xem vai trò kỹ thuật.</div>
+      <div class="meta">Zero new vendor accounts · $0/mo forever · 24/7 on Vercel sin1</div>
+    </div>
+  </div>
+  <script>
+    const buttons = document.querySelectorAll('.btn[data-flow]');
+    const nodes = document.querySelectorAll('.node');
+    const edges = document.querySelectorAll('.edge');
+    const pulses = document.getElementById('pulses');
+    const info = document.getElementById('info');
+    let animOn = true;
+
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const flow = btn.dataset.flow;
+        buttons.forEach(b => b.classList.toggle('active', b === btn));
+        [...nodes, ...edges].forEach(el => {
+          const list = (el.dataset.flows || '').split(/\s+/);
+          el.classList.toggle('dimmed', flow !== 'all' && !list.includes(flow));
+        });
+      });
+    });
+
+    nodes.forEach(n => {
+      n.addEventListener('click', () => {
+        info.innerHTML = '<strong>' + n.dataset.title + ':</strong> ' + n.dataset.desc;
+      });
+    });
+
+    document.getElementById('toggleAnim').addEventListener('click', (e) => {
+      animOn = !animOn;
+      pulses.style.display = animOn ? 'inline' : 'none';
+      e.target.textContent = animOn ? 'Pause Animation' : 'Play Animation';
+    });
+
+    if (new URLSearchParams(location.search).get('embed') === '1') {
+      window.parent?.postMessage({ type: 'studyhub-diagram-height', diagram: 'zero-cost-arch', height: 640 }, location.origin);
+    }
+  </script>
+</body>
+</html>

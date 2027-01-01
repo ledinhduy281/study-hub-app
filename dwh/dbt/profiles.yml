@@ -1,0 +1,8 @@
+studyhub_dwh:
+  target: prod
+  outputs:
+    prod:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../data/studyhub_dwh.duckdb') }}"
+      schema: main
+      threads: 1

@@ -30,9 +30,13 @@ export function AdminStudio({
     settings: {
       enabled?: boolean;
       auto_cutoff_date?: string;
+      dwh_provider?: "gcp" | "zero_cost";
       last_sync_at?: string | null;
       last_sync_status?: string;
       last_sync_rows?: number;
+      zero_cost_last_sync_at?: string | null;
+      zero_cost_last_sync_status?: string;
+      zero_cost_last_sync_rows?: number;
     };
     scheduler: {
       exists?: boolean;
@@ -40,7 +44,13 @@ export function AdminStudio({
       schedule?: string;
       lastAttemptTime?: string | null;
     };
-  }>({ settings: { enabled: true, auto_cutoff_date: "2027-01-26" }, scheduler: {} });
+  }>({
+    settings: { enabled: true, auto_cutoff_date: "2027-01-26", dwh_provider: "gcp" },
+    scheduler: {},
+  });
+
+  const activeProvider: "gcp" | "zero_cost" =
+    switchInfo.settings.dwh_provider === "zero_cost" ? "zero_cost" : "gcp";
 
   const loadAnalytics = useCallback(async () => {
     setLoadingAnalytics(true);
@@ -56,7 +66,11 @@ export function AdminStudio({
       if (sRes.ok) {
         const sData = await sRes.json();
         setSwitchInfo({
-          settings: sData.settings || { enabled: true, auto_cutoff_date: "2027-01-26" },
+          settings: sData.settings || {
+            enabled: true,
+            auto_cutoff_date: "2027-01-26",
+            dwh_provider: "gcp",
+          },
           scheduler: sData.scheduler || {},
         });
       }
@@ -89,13 +103,20 @@ export function AdminStudio({
             style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
           >
             <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Isolated Admin Studio · @{username}</span>
+            <span>
+              Isolated Admin Studio · @{username} ·{" "}
+              {activeProvider === "zero_cost" ? "Zero-Cost DuckDB" : "GCP BigQuery"}
+            </span>
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-2">
-            GCP Analytics &amp; Operations
+            {activeProvider === "zero_cost"
+              ? "Zero-Cost DWH & Operations ($0/mo)"
+              : "GCP Analytics & Operations"}
           </h1>
           <p className="text-sm text-[var(--muted)] mt-1">
-            BigQuery Medallion Warehouse (`studyhub_raw → staging → marts`) · Dataform · Cloud Run
+            {activeProvider === "zero_cost"
+              ? "DuckDB + dbt-duckdb Medallion (bronze → silver OBT → gold marts) · Parquet · GitHub Actions"
+              : "BigQuery Medallion Warehouse (`studyhub_raw → staging → marts`) · Dataform · Cloud Run"}
           </p>
         </div>
       </div>
@@ -110,7 +131,7 @@ export function AdminStudio({
           { id: "sql", label: "SQL Workbench", icon: Code2 },
           { id: "sre", label: "SRE", icon: Activity },
           { id: "diagrams", label: "Diagrams", icon: Network },
-          { id: "gcp", label: "GCP & Kill Switch", icon: Power },
+          { id: "gcp", label: "DWH & Kill Switch", icon: Power },
           { id: "ops", label: "Operations", icon: Settings2 },
         ].map((item) => {
           const Icon = item.icon;
@@ -145,9 +166,9 @@ export function AdminStudio({
         />
       )}
 
-      {tab === "sql" && <AdminSqlWorkbench />}
+      {tab === "sql" && <AdminSqlWorkbench key={activeProvider} />}
 
-      {tab === "sre" && <AdminSrePanel />}
+      {tab === "sre" && <AdminSrePanel key={activeProvider} />}
 
       {tab === "diagrams" && <AdminDiagramsPanel />}
 

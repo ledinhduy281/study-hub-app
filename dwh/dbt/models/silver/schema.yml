@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: slv_learners
+    description: "Cleaned learner dimension with zero raw PII (email_domain + email_hash only)."
+    columns:
+      - name: user_id
+        data_tests: [not_null, unique]
+      - name: role
+        data_tests: [not_null]
+  - name: slv_study_activity
+    description: "Central Silver One Big Table (OBT) joining tasks, days, hubs, exams, and learners."
+    columns:
+      - name: task_id
+        data_tests: [not_null, unique]
+      - name: hours
+        data_tests: [not_null]
+      - name: plan_mode
+        data_tests:
+          - accepted_values:
+              values: ['self_study', 'exam_prep']
+  - name: slv_quiz_sessions
+    description: "Quiz banks joined with learner progress and inferred source channel."
+    columns:
+      - name: quiz_id
+        data_tests: [not_null]
+      - name: source_type
+        data_tests:
+          - accepted_values:
+              values: ['byok_ai', 'upload_file', 'external_cert', 'template_or_manual']
+  - name: slv_app_events
+    description: "Deduplicated application telemetry events with extracted source and slug."
+    columns:
+      - name: event_id
+        data_tests: [not_null, unique]
+  - name: slv_sre_requests
+    description: "Deduplicated SRE HTTP probes and request SLI telemetry."
+    columns:
+      - name: metric_id
+        data_tests: [not_null, unique]
+      - name: status_class
+        data_tests:
+          - accepted_values:
+              values: ['2xx', '3xx', '4xx', '5xx', 'other']

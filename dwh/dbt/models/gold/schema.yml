@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: mart_templates_dim
+    description: "Template catalog dimension with inferred self_study vs exam_prep plan_mode."
+    columns:
+      - name: template_id
+        data_tests: [not_null, unique]
+      - name: plan_mode
+        data_tests:
+          - accepted_values:
+              values: ['self_study', 'exam_prep']
+  - name: mart_daily_kpis
+    description: "Daily KPI time-series mart with 7-day rolling averages and is_complete flag."
+    columns:
+      - name: metric_date
+        data_tests: [not_null, unique]
+      - name: is_complete
+        data_tests:
+          - accepted_values:
+              values: [0, 1]
+  - name: mart_category_breakdown
+    description: "Adoption & completion rollup across 8 categories with ABC Pareto classification."
+    columns:
+      - name: category
+        data_tests: [not_null, unique]
+      - name: abc_class
+        data_tests:
+          - accepted_values:
+              values: ['A', 'B', 'C']
+  - name: mart_learner_segments
+    description: "RFM-inspired learner segmentation mart with zero raw PII."
+    columns:
+      - name: user_id
+        data_tests: [not_null, unique]
+      - name: segment
+        data_tests: [not_null]
+  - name: mart_cohort_retention
+    description: "Weekly learner cohort retention matrix."
+    columns:
+      - name: cohort_week
+        data_tests: [not_null]
+      - name: retention_rate
+        data_tests: [not_null]
+  - name: mart_quiz_mastery
+    description: "Quiz bank usage and learner mastery grouped by source channel and category."
+  - name: mart_sre_golden_signals
+    description: "30-day SRE Four Golden Signals rollup per service and route."
+    columns:
+      - name: availability_pct
+        data_tests: [not_null]
+  - name: mart_pipeline_health
+    description: "Row counts and freshness timestamps across Bronze, Silver, and Gold."
+  - name: mart_reconciliation_audit
+    description: "Automated Bronze <-> Silver <-> Gold reconciliation status table."
+    columns:
+      - name: metric_name
+        data_tests: [not_null, unique]
+      - name: is_reconciled
+        data_tests:
+          - accepted_values:
+              values: [true]

@@ -1,0 +1,90 @@
+name: Zero-Cost DWH ELT (DuckDB + dbt)
+
+on:
+  schedule:
+    # Run every 6 hours (UTC) alongside Cloud Scheduler during Dual-Run, and standalone after 2027-01-26
+    - cron: "15 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "dwh/**"
+      - ".github/workflows/dwh-elt.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "dwh/**"
+      - ".github/workflows/dwh-elt.yml"
+
+concurrency:
+  group: studyhub-zero-cost-dwh
+  cancel-in-progress: false
+
+jobs:
+  ci-unit-tests:
+    name: Unit Tests & dbt Parse
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dwh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: dwh/requirements.txt
+
+      - name: Install Python dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Run pytest unit tests
+        run: python -m pytest tests -v
+
+      - name: Validate dbt project syntax
+        working-directory: dwh/dbt
+        run: DUCKDB_PATH=/tmp/ci_parse.duckdb dbt parse --profiles-dir .
+
+  elt-publish:
+    name: Extract -> dbt Build & Test -> Publish -> Verify Parity
+    needs: ci-unit-tests
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dwh
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      ADMIN_INTERNAL_SECRET: ${{ secrets.ADMIN_INTERNAL_SECRET }}
+      GCP_ADMIN_BACKEND_URL: ${{ secrets.GCP_ADMIN_BACKEND_URL }}
+      DUCKDB_PATH: ${{ github.workspace }}/dwh/data/studyhub_dwh.duckdb
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: dwh/requirements.txt
+
+      - name: Install Python dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Extract Bronze & Archive Parquet (>90d)
+        run: python ingest.py
+
+      - name: Run dbt build (Silver OBT + Gold Marts + All Tests)
+        working-directory: dwh/dbt
+        run: dbt build --profiles-dir .
+
+      - name: Generate dbt Docs & Lineage Manifest
+        working-directory: dwh/dbt
+        run: dbt docs generate --profiles-dir .
+
+      - name: Publish artifacts & DuckDB snapshot to Supabase app_auth store
+        run: python publish.py
+
+      - name: Verify internal reconciliation & GCP parity
+        run: python verify.py

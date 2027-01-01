@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Study Hub Studio — Zero-Cost Medallion + Silver OBT + Gold Marts (dbt-duckdb)</title>
+  <style>
+    :root { --bg:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --brz:#b45309; --brz-bg:#fffbeb; --slv:#0369a1; --slv-bg:#f0f9ff; --gld:#0f766e; --gld-bg:#f0fdfa; --tst:#7c3aed; --tst-bg:#f5f3ff; }
+    * { box-sizing:border-box; }
+    html, body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--ink); font-family:Inter,system-ui,-apple-system,sans-serif; overflow:hidden; }
+    .shell { display:flex; flex-direction:column; width:100%; height:100dvh; padding:12px 16px; gap:10px; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 14px; }
+    .title { font-size:14px; font-weight:700; }
+    .sub { font-size:11.5px; color:var(--muted); }
+    .grid { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1.15fr 1.25fr 0.85fr; gap:12px; }
+    .col { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; display:flex; flex-direction:column; gap:8px; overflow:auto; }
+    .col-head { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; padding-bottom:6px; border-bottom:1.5px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+    .tbl { border:1.2px solid var(--line); border-radius:10px; padding:8px 10px; background:#fff; cursor:pointer; transition:border-color .15s, transform .12s; }
+    .tbl:hover { transform:translateY(-1px); }
+    .tbl h4 { margin:0; font-family:ui-monospace,SFMono-Regular,monospace; font-size:12px; }
+    .tbl p { margin:3px 0 0; font-size:10.5px; color:var(--muted); line-height:1.35; }
+    .brz .col-head { color:var(--brz); } .brz .tbl { background:var(--brz-bg); border-color:#fcd34d; }
+    .slv .col-head { color:var(--slv); } .slv .tbl { background:var(--slv-bg); border-color:#7dd3fc; }
+    .gld .col-head { color:var(--gld); } .gld .tbl { background:var(--gld-bg); border-color:#5eead4; }
+    .tst .col-head { color:var(--tst); } .tst .tbl { background:var(--tst-bg); border-color:#c4b5fd; }
+    .pill { font-size:9.5px; padding:2px 6px; border-radius:999px; font-weight:700; background:rgba(15,23,42,.06); color:var(--ink); }
+    .detail { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 14px; font-size:12px; display:flex; justify-content:space-between; gap:10px; align-items:center; }
+    .detail strong { color:var(--gld); font-family:ui-monospace,SFMono-Regular,monospace; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div>
+        <div class="title">dbt-duckdb Data Modeling — Medallion + Silver OBT + Gold Business Marts</div>
+        <div class="sub">12 Bronze Typed Tables (Zero PII) → 5 Silver OBT Views → 9 Gold Materialized Tables → 4 Reconciliation &amp; Security Tests</div>
+      </div>
+      <div class="pill">Modeled after zero-cost-enterprise-dwh</div>
+    </div>
+
+    <div class="grid">
+      <div class="col brz">
+        <div class="col-head"><span>Bronze (Raw Typed)</span><span class="pill">12 tables</span></div>
+        <div class="tbl" data-info="brz_profiles: Stripped email → email_domain + email_hash (SHA-256 12 chars). Không bao giờ lưu password_hash."><h4>brz_profiles</h4><p>email_domain · email_hash · role</p></div>
+        <div class="tbl" data-info="brz_study_hubs: Thông tin lộ trình, category, weekday_hours, weekend_hours, start_date."><h4>brz_study_hubs</h4><p>category · is_public · hours</p></div>
+        <div class="tbl" data-info="brz_exams: Các kỳ thi hoặc mục tiêu tự học (code = 'GOAL')."><h4>brz_exams</h4><p>code · exam_date · result</p></div>
+        <div class="tbl" data-info="brz_schedule_days / tasks: Lịch học từng ngày và từng nhiệm vụ (hours, is_done)."><h4>brz_schedule_days &amp; tasks</h4><p>date · hours · is_done</p></div>
+        <div class="tbl" data-info="brz_curriculum_domains: Danh sách chương học và bài học dạng JSON."><h4>brz_curriculum_domains</h4><p>title · lessons JSON</p></div>
+        <div class="tbl" data-info="brz_quiz_banks / progress: Bộ câu hỏi CSV/PDF/DOCX/AI và lịch sử làm bài."><h4>brz_quiz_banks &amp; progress</h4><p>questions · attempts</p></div>
+        <div class="tbl" data-info="brz_templates: Mẫu lộ trình public/draft và clone_count."><h4>brz_templates</h4><p>slug · category · payload</p></div>
+        <div class="tbl" data-info="brz_audit_logs: actor_email được băm thành actor_email_hash trước khi ghi Bronze."><h4>brz_audit_logs</h4><p>actor_email_hash · action</p></div>
+        <div class="tbl" data-info="brz_app_events &amp; brz_sre_http_metrics: Tự động tách Cold Archive Parquet ZSTD cho dữ liệu &gt;90 ngày."><h4>brz_app_events &amp; sre</h4><p>Cold Archive &gt;90d Parquet</p></div>
+      </div>
+
+      <div class="col slv">
+        <div class="col-head"><span>Silver (OBT Views)</span><span class="pill">5 views</span></div>
+        <div class="tbl" data-info="slv_learners: Hồ sơ học viên sạch, loại trùng theo id, không có PII thô."><h4>slv_learners</h4><p>user_id (PK) · email_domain · signup_cohort</p></div>
+        <div class="tbl" data-info="slv_study_activity (Central OBT): Gom tasks + days + hubs + exams + learners về 1 bảng rộng để Gold không phải JOIN lặp lại."><h4>slv_study_activity [OBT]</h4><p>task_id · hub_id · category · plan_mode · hours · completed_hours</p></div>
+        <div class="tbl" data-info="slv_quiz_sessions: Ghép quiz_banks + quiz_progress + hubs và tự phân loại source_type (byok_ai / upload_file / external_cert / template_or_manual)."><h4>slv_quiz_sessions [OBT]</h4><p>quiz_id · source_type · question_count · attempt_count</p></div>
+        <div class="tbl" data-info="slv_app_events: Deduplicate bằng QUALIFY ROW_NUMBER() và trích xuất source, slug từ JSON metadata."><h4>slv_app_events</h4><p>event_id (PK) · source · slug · event_date</p></div>
+        <div class="tbl" data-info="slv_sre_requests: Deduplicate, phân nhóm status_class (2xx/3xx/4xx/5xx) và bucket theo giờ UTC."><h4>slv_sre_requests</h4><p>metric_id (PK) · status_class · latency_ms · is_error</p></div>
+      </div>
+
+      <div class="col gld">
+        <div class="col-head"><span>Gold (Business Marts)</span><span class="pill">9 tables</span></div>
+        <div class="tbl" data-info="mart_daily_kpis: Chuỗi thời gian 45 ngày, trung bình trượt 7 ngày và cờ is_complete = 0 cho ngày chưa kết thúc."><h4>mart_daily_kpis</h4><p>metric_date · rolling_7d · is_complete</p></div>
+        <div class="tbl" data-info="mart_category_breakdown: Tổng hợp 8 danh mục kèm xếp hạng ABC Pareto (A/B/C) theo composite score."><h4>mart_category_breakdown</h4><p>category · abc_class · completion_pct</p></div>
+        <div class="tbl" data-info="mart_learner_segments: Chấm điểm RFM bằng NTILE(5) và chia 6 phân khúc (Siêu chăm chỉ, Trung thành, Mới bắt đầu, Nguy cơ bỏ học, Ngủ đông, Học thưa)."><h4>mart_learner_segments [RFM]</h4><p>r_score · f_score · m_score · segment</p></div>
+        <div class="tbl" data-info="mart_cohort_retention: Tỷ lệ học viên quay lại theo từng tuần khởi tạo (+0w, +1w, +2w...)."><h4>mart_cohort_retention</h4><p>cohort_week · weeks_since · retention_rate</p></div>
+        <div class="tbl" data-info="mart_quiz_mastery: Thống kê sử dụng trắc nghiệm theo kênh tạo đề và danh mục."><h4>mart_quiz_mastery</h4><p>source_type · quiz_count · attempt_count</p></div>
+        <div class="tbl" data-info="mart_templates_dim: Thống kê template kèm plan_mode (self_study vs exam_prep)."><h4>mart_templates_dim</h4><p>template_id · plan_mode · clone_count</p></div>
+        <div class="tbl" data-info="mart_sre_golden_signals: Availability, Error Rate, p50/p95/p99 latency 30 ngày bằng QUANTILE_CONT."><h4>mart_sre_golden_signals</h4><p>availability_pct · p50 / p95 / p99</p></div>
+        <div class="tbl" data-info="mart_pipeline_health: Số dòng &amp; thời điểm cập nhật mới nhất qua 3 tầng."><h4>mart_pipeline_health</h4><p>layer · table_name · row_count</p></div>
+        <div class="tbl" data-info="mart_reconciliation_audit: Bảng đối soát tự động Bronze ↔ Silver ↔ Gold (chặn publish nếu diff &gt; 0.05)."><h4>mart_reconciliation_audit</h4><p>metric_name · diff_value · is_reconciled</p></div>
+      </div>
+
+      <div class="col tst">
+        <div class="col-head"><span>dbt Tests</span><span class="pill">4 singular</span></div>
+        <div class="tbl" data-info="assert_gold_tasks_reconcile.sql: Tổng giờ lên lịch và giờ hoàn thành trên Gold phải khớp 100% với Silver OBT."><h4>assert_gold_tasks_reconcile</h4><p>Bronze ↔ Silver ↔ Gold ≤ 0.05h</p></div>
+        <div class="tbl" data-info="assert_valid_cohort_bounds.sql: retention_rate ∈ [0, 1] và kỳ +0w luôn bằng 1.0."><h4>assert_valid_cohort_bounds</h4><p>0 ≤ retention ≤ 1 · w0 = 1.0</p></div>
+        <div class="tbl" data-info="assert_sre_slo_bounds.sql: Availability ∈ [0, 100], p95 ≥ p50 ≥ 0."><h4>assert_sre_slo_bounds</h4><p>SLO &amp; percentile invariants</p></div>
+        <div class="tbl" data-info="assert_no_pii_leaked.sql: Quét information_schema để cấm cột email, actor_email, password_hash và kiểm tra email_domain không chứa '@'."><h4>assert_no_pii_leaked</h4><p>Zero raw PII guarantee</p></div>
+      </div>
+    </div>
+
+    <div class="detail">
+      <div id="info">Nhấn vào bất kỳ bảng hoặc test nào để xem mô tả nghiệp vụ &amp; ràng buộc.</div>
+      <div class="sub">Generated for Study Hub Studio · dbt-duckdb</div>
+    </div>
+  </div>
+  <script>
+    const info = document.getElementById('info');
+    document.querySelectorAll('.tbl').forEach(el => {
+      el.addEventListener('click', () => {
+        const h = el.querySelector('h4')?.textContent || '';
+        info.innerHTML = '<strong>' + h + '</strong> — ' + (el.dataset.info || '');
+      });
+    });
+    if (new URLSearchParams(location.search).get('embed') === '1') {
+      window.parent?.postMessage({ type: 'studyhub-diagram-height', diagram: 'zero-cost-modeling', height: 680 }, location.origin);
+    }
+  </script>
+</body>
+</html>
