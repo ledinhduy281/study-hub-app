@@ -12,7 +12,7 @@ export function AdminDiagramsPanel() {
   const [archMode, setArchMode] = useState<ArchMode>("zero_cost");
   const [modelMode, setModelMode] = useState<ModelMode>("zero_cost");
   const [archHeight, setArchHeight] = useState<number | null>(null);
-  const [dmHeight, setDmHeight] = useState<number>(680);
+  const [dmHeight, setDmHeight] = useState<number | null>(null);
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
@@ -80,7 +80,7 @@ export function AdminDiagramsPanel() {
                 type="button"
                 onClick={() => {
                   setArchMode("zero_cost");
-                  setArchHeight(640);
+                  setArchHeight(null);
                 }}
                 className="rounded-full px-2.5 py-1 cursor-pointer"
                 style={
@@ -128,7 +128,7 @@ export function AdminDiagramsPanel() {
         </div>
         <div
           className={`w-full rounded-xl overflow-hidden border border-[var(--border)] bg-[#f8f9fa] ${
-            archHeight ? "" : "aspect-[1560/1164]"
+            archHeight ? "" : archMode === "zero_cost" ? "aspect-[1560/900]" : "aspect-[1560/1164]"
           }`}
           style={archHeight ? { height: `${archHeight}px` } : undefined}
         >
@@ -164,7 +164,7 @@ export function AdminDiagramsPanel() {
                 type="button"
                 onClick={() => {
                   setModelMode("zero_cost");
-                  setDmHeight(680);
+                  setDmHeight(null);
                 }}
                 className="rounded-full px-2.5 py-1 cursor-pointer"
                 style={
@@ -179,7 +179,7 @@ export function AdminDiagramsPanel() {
                 type="button"
                 onClick={() => {
                   setModelMode("gcp");
-                  setDmHeight(920);
+                  setDmHeight(null);
                 }}
                 className="rounded-full px-2.5 py-1 cursor-pointer"
                 style={
@@ -211,8 +211,10 @@ export function AdminDiagramsPanel() {
           </div>
         </div>
         <div
-          className="w-full rounded-xl overflow-hidden border border-[var(--border)] bg-[#f8fafc]"
-          style={{ height: `${dmHeight}px` }}
+          className={`w-full rounded-xl overflow-hidden border border-[var(--border)] bg-[#f8fafc] ${
+            dmHeight ? "" : modelMode === "zero_cost" ? "aspect-[1660/1080]" : "aspect-[1640/1068]"
+          }`}
+          style={dmHeight ? { height: `${dmHeight}px` } : undefined}
         >
           <iframe
             key={modelSrc}

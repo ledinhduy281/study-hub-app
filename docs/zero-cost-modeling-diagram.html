@@ -1,104 +1,983 @@
-<!doctype html>
-<html lang="vi">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Study Hub Studio — Zero-Cost Medallion + Silver OBT + Gold Marts (dbt-duckdb)</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Hub Studio — Zero-Cost Data Modeling (dbt-duckdb · Medallion + OBT + Gold Marts)</title>
   <style>
-    :root { --bg:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --brz:#b45309; --brz-bg:#fffbeb; --slv:#0369a1; --slv-bg:#f0f9ff; --gld:#0f766e; --gld-bg:#f0fdfa; --tst:#7c3aed; --tst-bg:#f5f3ff; }
-    * { box-sizing:border-box; }
-    html, body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--ink); font-family:Inter,system-ui,-apple-system,sans-serif; overflow:hidden; }
-    .shell { display:flex; flex-direction:column; width:100%; height:100dvh; padding:12px 16px; gap:10px; }
-    .topbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 14px; }
-    .title { font-size:14px; font-weight:700; }
-    .sub { font-size:11.5px; color:var(--muted); }
-    .grid { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1.15fr 1.25fr 0.85fr; gap:12px; }
-    .col { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; display:flex; flex-direction:column; gap:8px; overflow:auto; }
-    .col-head { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; padding-bottom:6px; border-bottom:1.5px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
-    .tbl { border:1.2px solid var(--line); border-radius:10px; padding:8px 10px; background:#fff; cursor:pointer; transition:border-color .15s, transform .12s; }
-    .tbl:hover { transform:translateY(-1px); }
-    .tbl h4 { margin:0; font-family:ui-monospace,SFMono-Regular,monospace; font-size:12px; }
-    .tbl p { margin:3px 0 0; font-size:10.5px; color:var(--muted); line-height:1.35; }
-    .brz .col-head { color:var(--brz); } .brz .tbl { background:var(--brz-bg); border-color:#fcd34d; }
-    .slv .col-head { color:var(--slv); } .slv .tbl { background:var(--slv-bg); border-color:#7dd3fc; }
-    .gld .col-head { color:var(--gld); } .gld .tbl { background:var(--gld-bg); border-color:#5eead4; }
-    .tst .col-head { color:var(--tst); } .tst .tbl { background:var(--tst-bg); border-color:#c4b5fd; }
-    .pill { font-size:9.5px; padding:2px 6px; border-radius:999px; font-weight:700; background:rgba(15,23,42,.06); color:var(--ink); }
-    .detail { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 14px; font-size:12px; display:flex; justify-content:space-between; gap:10px; align-items:center; }
-    .detail strong { color:var(--gld); font-family:ui-monospace,SFMono-Regular,monospace; }
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 12px;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 1680px;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toolbar {
+      flex-shrink: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0f766e, #0369a1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 { font-size: 15px; font-weight: 700; color: var(--text); line-height: 1.25; letter-spacing: -0.01em; }
+    .brand-text p { font-size: 11.4px; color: var(--muted); line-height: 1.3; }
+    .brand-text code { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 10.8px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; color: #0f766e; }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .filter-group {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid #e2e8f0;
+      gap: 2px;
+    }
+
+    .filter-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .filter-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.75); }
+    .filter-btn.active { background: #ffffff; color: #0f766e; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1); }
+
+    .anim-btn {
+      border: 1px solid #0f766e;
+      background: #f0fdfa;
+      color: #0f766e;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .anim-btn:hover { background: #ccfbf1; }
+    .anim-btn.paused { border-color: #94a3b8; background: #ffffff; color: #475569; }
+    .anim-dot { width: 7px; height: 7px; border-radius: 50%; background: #0f766e; display: inline-block; }
+    .anim-btn.paused .anim-dot { background: #94a3b8; }
+
+    .canvas-frame {
+      flex: 1 1 auto;
+      min-height: 0;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #dm-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      user-select: none;
+    }
+
+    html.embed-mode, body.embed-mode {
+      height: auto;
+      overflow: hidden;
+      padding: 0;
+      background: #f8fafc;
+      display: block;
+    }
+    body.embed-mode .app-shell { height: auto; max-width: 100%; gap: 8px; padding: 8px; }
+    body.embed-mode .canvas-frame { flex: none; display: block; }
+    body.embed-mode #dm-svg { width: 100%; height: auto; max-height: none; }
+
+    @keyframes dashFlow { to { stroke-dashoffset: -28; } }
+    .lineage-edge { transition: opacity 0.22s ease, stroke-width 0.18s ease; }
+    .flow-edge.flowing-line { stroke-dasharray: 8 6; animation: dashFlow 0.95s linear infinite; }
+    .flow-edge.flowing-line.slow { animation-duration: 1.35s; }
+    .flow-edge.paused { animation-play-state: paused !important; stroke-dasharray: none !important; }
+    .pulse-dot { transition: opacity 0.2s ease; pointer-events: none; }
+
+    .entity-node { cursor: pointer; transition: opacity 0.22s ease, filter 0.2s ease; }
+    .entity-node:hover rect.card-frame { stroke-width: 2.2; }
+    .entity-node.selected rect.card-frame { stroke-width: 2.6; filter: url(#selected-glow); }
+
+    .dimmed { opacity: 0.14 !important; }
+    .edge-active { opacity: 1 !important; stroke-width: 2.5 !important; }
+
+    .inspector {
+      flex-shrink: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .inspector-main { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+    .insp-badge { padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; background: #ccfbf1; color: #115e59; white-space: nowrap; }
+    .insp-name { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-weight: 700; font-size: 12.2px; color: var(--text); }
+    .insp-meta { color: var(--muted); font-size: 11.8px; }
+    .insp-lineage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 11.5px; }
+    .insp-lineage strong { color: var(--text); font-weight: 600; }
+    .insp-pill { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace; font-size: 10.8px; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1.5px 6px; border-radius: 5px; color: #0f172a; cursor: pointer; }
+    .insp-pill:hover { background: #ccfbf1; border-color: #0f766e; color: #115e59; }
+    .insp-hint { font-size: 11.5px; color: #64748b; font-style: italic; }
+    .clear-btn { border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 6px; cursor: pointer; }
+    .clear-btn:hover { background: #f1f5f9; }
+    .mono { font-family: "SFMono-Regular", Menlo, Monaco, Consolas, ui-monospace, monospace; }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <div class="topbar">
-      <div>
-        <div class="title">dbt-duckdb Data Modeling — Medallion + Silver OBT + Gold Business Marts</div>
-        <div class="sub">12 Bronze Typed Tables (Zero PII) → 5 Silver OBT Views → 9 Gold Materialized Tables → 4 Reconciliation &amp; Security Tests</div>
+  <div class="app-shell">
+    <header class="toolbar">
+      <div class="brand">
+        <div class="brand-icon">DBT</div>
+        <div class="brand-text">
+          <h1>Study Hub Studio — Zero-Cost Data Modeling</h1>
+          <p>Medallion + Silver OBT ERD + Gold Business Marts · <code>dbt-duckdb</code> · 12 Bronze (Zero PII) → 5 Silver OBT → 9 Gold Marts · <strong>36/36 tests PASS</strong></p>
+        </div>
       </div>
-      <div class="pill">Modeled after zero-cost-enterprise-dwh</div>
+
+      <div class="controls">
+        <div class="filter-group" role="tablist" aria-label="Diagram view filter">
+          <button type="button" class="filter-btn active" data-view="all">Full Model</button>
+          <button type="button" class="filter-btn" data-view="erd">OBT &amp; ERD (1:N)</button>
+          <button type="button" class="filter-btn" data-view="medallion">Medallion Lineage</button>
+          <button type="button" class="filter-btn" data-view="serving">Gold Marts &amp; Tests</button>
+        </div>
+        <button type="button" class="anim-btn" id="btn-toggle-anim">
+          <span class="anim-dot"></span>
+          <span id="anim-label">Pause Flow Animation</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="canvas-frame">
+      <svg id="dm-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1660 1080" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <pattern id="dot-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1.5" cy="1.5" r="1" fill="#cbd5e1" opacity="0.65" />
+          </pattern>
+
+          <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="118%">
+            <feDropShadow dx="0" dy="1.5" stdDeviation="2.2" flood-color="#0f172a" flood-opacity="0.08" />
+          </filter>
+
+          <filter id="selected-glow" x="-10%" y="-10%" width="120%" height="120%">
+            <feDropShadow dx="0" dy="0" stdDeviation="4.5" flood-color="#0f766e" flood-opacity="0.4" />
+          </filter>
+
+          <marker id="arrow-bronze" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M 0 1.2 L 9.2 5 L 0 8.8 z" fill="#b45309" />
+          </marker>
+          <marker id="arrow-silver" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M 0 1.2 L 9.2 5 L 0 8.8 z" fill="#0369a1" />
+          </marker>
+          <marker id="arrow-gold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M 0 1.2 L 9.2 5 L 0 8.8 z" fill="#0f766e" />
+          </marker>
+          <marker id="arrow-assert" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M 0 1.2 L 9.2 5 L 0 8.8 z" fill="#6d28d9" />
+          </marker>
+
+          <!-- Crow's Foot 1:N ERD Markers -->
+          <marker id="crow-one-sky" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+            <line x1="6" y1="1.5" x2="6" y2="10.5" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="10" y1="1.5" x2="10" y2="10.5" stroke="#0284c7" stroke-width="1.4" stroke-linecap="round" />
+          </marker>
+          <marker id="crow-many-sky" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="12" markerHeight="12" orient="auto">
+            <path d="M 2 2 L 12 7 L 2 12" fill="none" stroke="#0369a1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+            <line x1="2" y1="2.5" x2="2" y2="11.5" stroke="#0369a1" stroke-width="1.4" stroke-linecap="round" />
+          </marker>
+        </defs>
+
+        <!-- Background -->
+        <rect id="canvas-bg" x="0" y="0" width="1660" height="1080" fill="#f8fafc" />
+        <rect x="0" y="0" width="1660" height="1080" fill="url(#dot-grid)" pointer-events="none" />
+
+        <!-- ==================== 4 LAYER ZONES ==================== -->
+        <g class="zone-bg" data-zone="bronze">
+          <rect x="12" y="14" width="238" height="1052" rx="12" fill="#fffbeb" fill-opacity="0.72" stroke="#fde68a" stroke-width="1.5" />
+          <text x="24" y="38" font-size="11.5" font-weight="800" fill="#92400e" letter-spacing="0.05em">BRONZE · bronze.brz_*</text>
+          <text x="24" y="54" font-size="10" font-weight="500" fill="#b45309">12 Typed DuckDB Tables (Zero PII)</text>
+        </g>
+
+        <g class="zone-bg" data-zone="silver">
+          <rect x="276" y="14" width="328" height="1052" rx="12" fill="#f0f9ff" fill-opacity="0.78" stroke="#bae6fd" stroke-width="1.5" />
+          <text x="290" y="38" font-size="11.5" font-weight="800" fill="#075985" letter-spacing="0.05em">SILVER · OBT VIEWS (ERD 1:N)</text>
+          <text x="290" y="54" font-size="10" font-weight="500" fill="#0369a1">5 Denormalized Views · Crow's Foot FKs</text>
+        </g>
+
+        <g class="zone-bg" data-zone="gold">
+          <rect x="632" y="14" width="648" height="1052" rx="12" fill="#f0fdfa" fill-opacity="0.7" stroke="#99f6e4" stroke-width="1.5" />
+          <text x="648" y="38" font-size="11.5" font-weight="800" fill="#115e59" letter-spacing="0.05em">GOLD · BUSINESS &amp; SRE MARTS (MATERIALIZED TABLES)</text>
+          <text x="648" y="54" font-size="10" font-weight="500" fill="#0f766e">9 DuckDB Tables · Cohort Retention · RFM NTILE(5) · ABC Pareto · Golden Signals</text>
+          <text x="797" y="70" text-anchor="middle" font-size="9.2" font-weight="700" fill="#0f766e" letter-spacing="0.07em">BI &amp; LEARNER ANALYTICS</text>
+          <text x="1115" y="70" text-anchor="middle" font-size="9.2" font-weight="700" fill="#0f766e" letter-spacing="0.07em">CATALOG · SRE · AUDIT</text>
+        </g>
+
+        <g class="zone-bg" data-zone="assert">
+          <rect x="1312" y="14" width="336" height="1052" rx="12" fill="#f5f3ff" fill-opacity="0.68" stroke="#ddd6fe" stroke-width="1.5" />
+          <text x="1326" y="38" font-size="11.5" font-weight="800" fill="#5b21b6" letter-spacing="0.05em">DBT QUALITY &amp; SECURITY GATES</text>
+          <text x="1326" y="54" font-size="10" font-weight="500" fill="#6d28d9">4 Singular Tests + 32 Column Tests (36/36)</text>
+          <text x="1326" y="72" font-size="9.2" font-weight="700" fill="#6d28d9" letter-spacing="0.06em">FAIL = BLOCK PUBLISH TO SUPABASE</text>
+        </g>
+
+        <!-- ==================== EDGES LAYER (BEHIND CARDS) ==================== -->
+        <g id="edges-layer">
+          <!-- Bronze -> Silver (Medallion) -->
+          <path class="lineage-edge flow-edge flowing-line" data-from="bronze_core" data-to="slv_learners" data-kind="medallion"
+                d="M 242 146 L 290 146" fill="none" stroke="#b45309" stroke-width="1.9" marker-end="url(#arrow-bronze)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="bronze_core" data-to="slv_study_activity" data-kind="medallion"
+                d="M 242 224 L 263 224 L 263 360 L 290 360" fill="none" stroke="#b45309" stroke-width="1.9" stroke-linejoin="round" marker-end="url(#arrow-bronze)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="bronze_quiz" data-to="slv_quiz_sessions" data-kind="medallion"
+                d="M 242 406 L 258 406 L 258 624 L 290 624" fill="none" stroke="#b45309" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow-bronze)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="bronze_ops" data-to="slv_app_events" data-kind="medallion"
+                d="M 242 586 L 254 586 L 254 812 L 290 812" fill="none" stroke="#b45309" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow-bronze)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="bronze_ops" data-to="slv_sre_requests" data-kind="medallion"
+                d="M 242 630 L 250 630 L 250 982 L 290 982" fill="none" stroke="#b45309" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow-bronze)" />
+          <path class="lineage-edge flow-edge flowing-line slow" data-from="bronze_ops" data-to="bronze_parquet" data-kind="medallion"
+                d="M 131 686 L 131 726" fill="none" stroke="#b45309" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-bronze)" />
+          <path class="lineage-edge flow-edge flowing-line slow" data-from="bronze_quiz" data-to="mart_templates_dim" data-kind="medallion"
+                d="M 242 362 L 268 362 L 268 264 L 614 264 L 614 146 L 968 146" fill="none" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round" opacity="0.65" marker-end="url(#arrow-bronze)" />
+
+          <!-- Silver ERD Crow's Foot 1:N Relationships (dedicated right gutter inside Silver zone x=574, 583, 592) -->
+          <path class="lineage-edge flow-edge flowing-line" data-from="slv_learners" data-to="slv_study_activity" data-kind="erd"
+                d="M 566 130 L 574 130 L 574 366 L 566 366" fill="none" stroke="#0284c7" stroke-width="1.8" stroke-linejoin="round"
+                marker-start="url(#crow-one-sky)" marker-end="url(#crow-many-sky)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="slv_learners" data-to="slv_quiz_sessions" data-kind="erd"
+                d="M 566 154 L 583 154 L 583 628 L 566 628" fill="none" stroke="#0284c7" stroke-width="1.7" stroke-linejoin="round"
+                marker-start="url(#crow-one-sky)" marker-end="url(#crow-many-sky)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="slv_learners" data-to="slv_app_events" data-kind="erd"
+                d="M 566 178 L 592 178 L 592 812 L 566 812" fill="none" stroke="#0284c7" stroke-width="1.7" stroke-linejoin="round"
+                marker-start="url(#crow-one-sky)" marker-end="url(#crow-many-sky)" />
+
+          <!-- Silver OBT -> Gold Business Marts (corridor x=612..626) -->
+          <path class="lineage-edge flow-edge flowing-line" data-from="slv_study_activity" data-to="mart_daily_kpis" data-kind="serving"
+                d="M 566 324 L 610 324 L 610 156 L 650 156" fill="none" stroke="#0f766e" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow-gold)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="slv_study_activity" data-to="mart_category_breakdown" data-kind="serving"
+                d="M 566 392 L 650 392" fill="none" stroke="#0f766e" stroke-width="1.8" marker-end="url(#arrow-gold)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="slv_study_activity" data-to="mart_learner_segments" data-kind="serving"
+                d="M 566 436 L 616 436 L 616 588 L 650 588" fill="none" stroke="#0f766e" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow-gold)" />
+          <path class="lineage-edge flow-edge flowing-line slow" data-from="slv_learners" data-to="mart_cohort_retention" data-kind="serving"
+                d="M 566 208 L 622 208 L 622 798 L 650 798" fill="none" stroke="#0369a1" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-silver)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="slv_app_events" data-to="mart_cohort_retention" data-kind="serving"
+                d="M 566 840 L 650 840" fill="none" stroke="#0369a1" stroke-width="1.6" marker-end="url(#arrow-silver)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="slv_quiz_sessions" data-to="mart_quiz_mastery" data-kind="serving"
+                d="M 566 664 L 604 664 L 604 480 L 955 480 L 955 342 L 968 342" fill="none" stroke="#0f766e" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-gold)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="slv_sre_requests" data-to="mart_sre_golden_signals" data-kind="serving"
+                d="M 566 984 L 955 984 L 955 538 L 968 538" fill="none" stroke="#0f766e" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow-gold)" />
+          <path class="lineage-edge flow-edge flowing-line slow" data-from="mart_templates_dim" data-to="mart_category_breakdown" data-kind="serving"
+                d="M 968 186 L 952 186 L 952 308 L 944 308" fill="none" stroke="#0f766e" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-gold)" />
+
+          <!-- Gold -> Audit & dbt Tests (corridor x=1290..1304) -->
+          <path class="lineage-edge flow-edge flowing-line slow" data-from="mart_category_breakdown" data-to="mart_reconciliation_audit" data-kind="serving"
+                d="M 944 452 L 960 452 L 960 894 L 968 894" fill="none" stroke="#0f766e" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#arrow-gold)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="mart_reconciliation_audit" data-to="assert_gold_tasks_reconcile" data-kind="serving"
+                d="M 1262 882 L 1290 882 L 1290 184 L 1326 184" fill="none" stroke="#6d28d9" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow-assert)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="mart_cohort_retention" data-to="assert_valid_cohort_bounds" data-kind="serving"
+                d="M 944 808 L 1298 808 L 1298 346 L 1326 346" fill="none" stroke="#6d28d9" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-assert)" />
+          <path class="lineage-edge flow-edge flowing-line" data-from="mart_sre_golden_signals" data-to="assert_sre_slo_bounds" data-kind="serving"
+                d="M 1262 510 L 1326 510" fill="none" stroke="#6d28d9" stroke-width="1.7" marker-end="url(#arrow-assert)" />
+          <path class="lineage-edge flow-edge flowing-line slow" data-from="mart_learner_segments" data-to="assert_no_pii_leaked" data-kind="serving"
+                d="M 944 630 L 1304 630 L 1304 678 L 1326 678" fill="none" stroke="#6d28d9" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-assert)" />
+          <path class="lineage-edge flow-edge flowing-line slow" data-from="mart_pipeline_health" data-to="schema_data_tests" data-kind="serving"
+                d="M 1262 722 L 1284 722 L 1284 846 L 1326 846" fill="none" stroke="#6d28d9" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow-assert)" />
+
+          <!-- Subtle Animated Pulses -->
+          <circle class="pulse-dot" r="3.6" fill="#d97706" data-kind="medallion"><animateMotion dur="2.6s" repeatCount="indefinite" path="M 242 224 L 263 224 L 263 360 L 290 360" /></circle>
+          <circle class="pulse-dot" r="3.6" fill="#0284c7" data-kind="erd"><animateMotion dur="2.4s" repeatCount="indefinite" path="M 566 130 L 574 130 L 574 366 L 566 366" /></circle>
+          <circle class="pulse-dot" r="3.6" fill="#0f766e" data-kind="serving"><animateMotion dur="2.5s" repeatCount="indefinite" path="M 566 324 L 610 324 L 610 156 L 650 156" /></circle>
+          <circle class="pulse-dot" r="3.6" fill="#0f766e" data-kind="serving"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 566 392 L 650 392" /></circle>
+          <circle class="pulse-dot" r="3.6" fill="#0f766e" data-kind="serving"><animateMotion dur="2.7s" repeatCount="indefinite" path="M 566 984 L 955 984 L 955 538 L 968 538" /></circle>
+          <circle class="pulse-dot" r="3.6" fill="#7c3aed" data-kind="serving"><animateMotion dur="3.0s" repeatCount="indefinite" path="M 1262 882 L 1290 882 L 1290 184 L 1326 184" /></circle>
+        </g>
+
+        <!-- ==================== ZONE 1: BRONZE CARDS ==================== -->
+        <g class="entity-node" data-id="bronze_core" data-layer="bronze" transform="translate(20, 82)">
+          <rect class="card-frame" width="222" height="222" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h206 a8,8 0 0,1 8,8 v22 h-222 z" fill="#b45309" />
+          <text x="10" y="19" class="mono" font-size="10.5" font-weight="700" fill="#ffffff">bronze.core_tables (6)</text>
+          <text x="212" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#fef3c7">RAW</text>
+          <g font-size="10" class="mono" fill="#1e293b">
+            <text x="11" y="49">brz_profiles</text>
+            <text x="11" y="67">brz_study_hubs</text>
+            <text x="11" y="85">brz_exams</text>
+            <text x="11" y="103">brz_schedule_days</text>
+            <text x="11" y="121">brz_schedule_tasks</text>
+            <text x="11" y="139">brz_curriculum_domains</text>
+          </g>
+          <line x1="0" y1="154" x2="222" y2="154" stroke="#fde68a" stroke-width="1" />
+          <rect x="10" y="164" width="202" height="22" rx="4" fill="#fef3c7" />
+          <text x="111" y="178" text-anchor="middle" font-size="8.4" font-weight="800" fill="#92400e">PII STRIPPED: email → domain + hash</text>
+          <text x="11" y="206" font-size="8.8" fill="#64748b">+ _loaded_at · _batch_id · typed schema</text>
+        </g>
+
+        <g class="entity-node" data-id="bronze_quiz" data-layer="bronze" transform="translate(20, 330)">
+          <rect class="card-frame" width="222" height="148" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h206 a8,8 0 0,1 8,8 v22 h-222 z" fill="#b45309" />
+          <text x="10" y="19" class="mono" font-size="10.5" font-weight="700" fill="#ffffff">bronze.quiz_catalog (3)</text>
+          <text x="212" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#fef3c7">RAW</text>
+          <g font-size="10" class="mono" fill="#1e293b">
+            <text x="11" y="51">brz_quiz_banks</text>
+            <text x="11" y="72">brz_quiz_progress</text>
+            <text x="11" y="93">brz_templates</text>
+          </g>
+          <line x1="0" y1="112" x2="222" y2="112" stroke="#fde68a" stroke-width="1" />
+          <text x="11" y="131" font-size="8.8" fill="#64748b">CSV/PDF/DOCX/AI · payload JSON · clones</text>
+        </g>
+
+        <g class="entity-node" data-id="bronze_ops" data-layer="bronze" transform="translate(20, 504)">
+          <rect class="card-frame" width="222" height="182" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h206 a8,8 0 0,1 8,8 v22 h-222 z" fill="#b45309" />
+          <text x="10" y="19" class="mono" font-size="10.5" font-weight="700" fill="#ffffff">bronze.telemetry_ops (3)</text>
+          <text x="212" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#fef3c7">RAW</text>
+          <g font-size="10" class="mono" fill="#1e293b">
+            <text x="11" y="50">brz_audit_logs</text>
+            <text x="11" y="71">brz_app_events</text>
+            <text x="11" y="92">brz_sre_http_metrics</text>
+          </g>
+          <line x1="0" y1="110" x2="222" y2="110" stroke="#fde68a" stroke-width="1" />
+          <rect x="10" y="121" width="202" height="22" rx="4" fill="#fef3c7" />
+          <text x="111" y="135" text-anchor="middle" font-size="8.4" font-weight="800" fill="#92400e">actor_email → SHA-256 hash (12ch)</text>
+          <text x="11" y="164" font-size="8.8" fill="#64748b">Append-heavy streams · UTC TIMESTAMPTZ</text>
+        </g>
+
+        <g class="entity-node" data-id="bronze_parquet" data-layer="bronze" transform="translate(20, 726)">
+          <rect class="card-frame" width="222" height="122" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5 3" filter="url(#card-shadow)" />
+          <text x="12" y="25" class="mono" font-size="10.3" font-weight="700" fill="#92400e">Cold Archive Parquet</text>
+          <g font-size="9.5" class="mono" fill="#78350f">
+            <text x="12" y="48">bronze/*.parquet (ZSTD)</text>
+            <text x="12" y="67">archive/app_events/dt=YYYY-MM</text>
+            <text x="12" y="86">archive/sre_metrics/dt=YYYY-MM</text>
+          </g>
+          <text x="12" y="109" font-size="8.6" font-weight="700" fill="#b45309">Rows &gt; 90 days auto-partitioned</text>
+        </g>
+
+        <!-- ==================== ZONE 2: SILVER ERD & OBT VIEWS ==================== -->
+        <!-- slv_learners -->
+        <g class="entity-node" data-id="slv_learners" data-layer="silver" transform="translate(290, 82)">
+          <rect class="card-frame" width="276" height="172" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h260 a8,8 0 0,1 8,8 v23 h-276 z" fill="#0369a1" />
+          <text x="10" y="19" class="mono" font-size="10.8" font-weight="700" fill="#ffffff">silver.slv_learners</text>
+          <text x="266" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#e0f2fe">DIM VIEW</text>
+          <g font-size="9.5" class="mono">
+            <rect x="8" y="39" width="24" height="14" rx="3" fill="#fef3c7" /><text x="20" y="49.5" text-anchor="middle" font-size="8" font-weight="800" fill="#92400e">PK</text>
+            <text x="38" y="49.5" font-weight="700" fill="#0f172a">user_id</text><text x="266" y="49.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="68" fill="#334155">display_name</text><text x="266" y="68" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="86" fill="#0f766e" font-weight="600">email_domain</text><text x="266" y="86" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="104" fill="#334155">email_hash</text><text x="266" y="104" text-anchor="end" fill="#64748b">VARCHAR(12)</text>
+            <text x="38" y="122" fill="#334155">role · status</text><text x="266" y="122" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="140" fill="#334155">signup_date · cohort</text><text x="266" y="140" text-anchor="end" fill="#64748b">DATE/STR</text>
+          </g>
+          <line x1="0" y1="149" x2="276" y2="149" stroke="#e0f2fe" stroke-width="1" />
+          <text x="11" y="164" font-size="8.5" fill="#0369a1" font-weight="600">Grain: 1 row / learner · ZERO raw email</text>
+        </g>
+
+        <!-- slv_study_activity (Central OBT) -->
+        <g class="entity-node" data-id="slv_study_activity" data-layer="silver" transform="translate(290, 276)">
+          <rect class="card-frame" width="276" height="244" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.9" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h260 a8,8 0 0,1 8,8 v24 h-276 z" fill="#075985" />
+          <text x="10" y="20" class="mono" font-size="10.8" font-weight="700" fill="#ffffff">silver.slv_study_activity</text>
+          <text x="266" y="20" text-anchor="end" font-size="8" font-weight="800" fill="#bae6fd">CENTRAL OBT</text>
+          <g font-size="9.5" class="mono">
+            <rect x="8" y="40" width="24" height="14" rx="3" fill="#fef3c7" /><text x="20" y="50.5" text-anchor="middle" font-size="8" font-weight="800" fill="#92400e">PK</text>
+            <text x="38" y="50.5" font-weight="700" fill="#0f172a">task_id</text><text x="266" y="50.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <rect x="8" y="59" width="24" height="14" rx="3" fill="#dbeafe" /><text x="20" y="69.5" text-anchor="middle" font-size="8" font-weight="800" fill="#1d4ed8">FK</text>
+            <text x="38" y="69.5" fill="#1e3a8a">owner_id → slv_learners</text><text x="266" y="69.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <rect x="8" y="78" width="24" height="14" rx="3" fill="#dbeafe" /><text x="20" y="88.5" text-anchor="middle" font-size="8" font-weight="800" fill="#1d4ed8">FK</text>
+            <text x="38" y="88.5" fill="#1e3a8a">hub_id · day_id · exam_id</text><text x="266" y="88.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="108" fill="#334155">category</text><text x="266" y="108" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="126" fill="#334155">plan_mode (self_study|exam)</text><text x="266" y="126" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="144" fill="#334155">task_date</text><text x="266" y="144" text-anchor="end" fill="#64748b">DATE</text>
+            <text x="38" y="162" fill="#0f766e" font-weight="600">hours</text><text x="266" y="162" text-anchor="end" fill="#64748b">DOUBLE</text>
+            <text x="38" y="180" fill="#0f766e" font-weight="600">completed_hours</text><text x="266" y="180" text-anchor="end" fill="#64748b">DOUBLE</text>
+            <text x="38" y="198" fill="#334155">is_done</text><text x="266" y="198" text-anchor="end" fill="#64748b">BOOLEAN</text>
+          </g>
+          <line x1="0" y1="212" x2="276" y2="212" stroke="#bae6fd" stroke-width="1" />
+          <text x="11" y="229" font-size="8.4" fill="#075985" font-weight="700">Joins: tasks + days + hubs + exams + learners</text>
+        </g>
+
+        <!-- slv_quiz_sessions -->
+        <g class="entity-node" data-id="slv_quiz_sessions" data-layer="silver" transform="translate(290, 542)">
+          <rect class="card-frame" width="276" height="172" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h260 a8,8 0 0,1 8,8 v23 h-276 z" fill="#0369a1" />
+          <text x="10" y="19" class="mono" font-size="10.8" font-weight="700" fill="#ffffff">silver.slv_quiz_sessions</text>
+          <text x="266" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#e0f2fe">OBT VIEW</text>
+          <g font-size="9.5" class="mono">
+            <rect x="8" y="39" width="24" height="14" rx="3" fill="#fef3c7" /><text x="20" y="49.5" text-anchor="middle" font-size="8" font-weight="800" fill="#92400e">PK</text>
+            <text x="38" y="49.5" font-weight="700" fill="#0f172a">quiz_id</text><text x="266" y="49.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <rect x="8" y="58" width="24" height="14" rx="3" fill="#dbeafe" /><text x="20" y="68.5" text-anchor="middle" font-size="8" font-weight="800" fill="#1d4ed8">FK</text>
+            <text x="38" y="68.5" fill="#1e3a8a">learner_id · hub_id</text><text x="266" y="68.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="88" fill="#334155">source_type (ai|upload|cert)</text><text x="266" y="88" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="106" fill="#334155">question_count</text><text x="266" y="106" text-anchor="end" fill="#64748b">BIGINT</text>
+            <text x="38" y="124" fill="#334155">attempt_count · answered</text><text x="266" y="124" text-anchor="end" fill="#64748b">BIGINT</text>
+          </g>
+          <line x1="0" y1="142" x2="276" y2="142" stroke="#e0f2fe" stroke-width="1" />
+          <text x="11" y="159" font-size="8.4" fill="#0369a1" font-weight="600">JSON_ARRAY_LENGTH on questions &amp; attempts</text>
+        </g>
+
+        <!-- slv_app_events -->
+        <g class="entity-node" data-id="slv_app_events" data-layer="silver" transform="translate(290, 736)">
+          <rect class="card-frame" width="276" height="152" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h260 a8,8 0 0,1 8,8 v23 h-276 z" fill="#0369a1" />
+          <text x="10" y="19" class="mono" font-size="10.8" font-weight="700" fill="#ffffff">silver.slv_app_events</text>
+          <text x="266" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#e0f2fe">DEDUP</text>
+          <g font-size="9.5" class="mono">
+            <rect x="8" y="39" width="24" height="14" rx="3" fill="#fef3c7" /><text x="20" y="49.5" text-anchor="middle" font-size="8" font-weight="800" fill="#92400e">PK</text>
+            <text x="38" y="49.5" font-weight="700" fill="#0f172a">event_id</text><text x="266" y="49.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <rect x="8" y="58" width="24" height="14" rx="3" fill="#dbeafe" /><text x="20" y="68.5" text-anchor="middle" font-size="8" font-weight="800" fill="#1d4ed8">FK</text>
+            <text x="38" y="68.5" fill="#1e3a8a">user_id → slv_learners</text><text x="266" y="68.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="88" fill="#334155">event_name · source · slug</text><text x="266" y="88" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="106" fill="#334155">event_date (ICT)</text><text x="266" y="106" text-anchor="end" fill="#64748b">DATE</text>
+          </g>
+          <line x1="0" y1="122" x2="276" y2="122" stroke="#e0f2fe" stroke-width="1" />
+          <text x="11" y="139" font-size="8.4" fill="#0369a1" font-weight="600">QUALIFY ROW_NUMBER() = 1 · json_extract_string</text>
+        </g>
+
+        <!-- slv_sre_requests -->
+        <g class="entity-node" data-id="slv_sre_requests" data-layer="silver" transform="translate(290, 910)">
+          <rect class="card-frame" width="276" height="144" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h260 a8,8 0 0,1 8,8 v23 h-276 z" fill="#0369a1" />
+          <text x="10" y="19" class="mono" font-size="10.8" font-weight="700" fill="#ffffff">silver.slv_sre_requests</text>
+          <text x="266" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#e0f2fe">SLI VIEW</text>
+          <g font-size="9.5" class="mono">
+            <rect x="8" y="39" width="24" height="14" rx="3" fill="#fef3c7" /><text x="20" y="49.5" text-anchor="middle" font-size="8" font-weight="800" fill="#92400e">PK</text>
+            <text x="38" y="49.5" font-weight="700" fill="#0f172a">metric_id</text><text x="266" y="49.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="68" fill="#334155">service · route · method</text><text x="266" y="68" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="86" fill="#334155">status_class (2xx..5xx)</text><text x="266" y="86" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="104" fill="#334155">latency_ms · is_error</text><text x="266" y="104" text-anchor="end" fill="#64748b">INT/BOOL</text>
+          </g>
+          <line x1="0" y1="116" x2="276" y2="116" stroke="#e0f2fe" stroke-width="1" />
+          <text x="11" y="132" font-size="8.4" fill="#0369a1" font-weight="600">UTC DATE_TRUNC('hour') · probe &amp; live traffic</text>
+        </g>
+
+        <!-- ==================== ZONE 3: GOLD MARTS (COL 1) ==================== -->
+        <!-- mart_daily_kpis -->
+        <g class="entity-node" data-id="mart_daily_kpis" data-layer="gold" transform="translate(650, 82)">
+          <rect class="card-frame" width="294" height="178" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h278 a8,8 0 0,1 8,8 v23 h-294 z" fill="#0f766e" />
+          <text x="10" y="19" class="mono" font-size="10.8" font-weight="700" fill="#ffffff">gold.mart_daily_kpis</text>
+          <text x="284" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#ccfbf1">BI MART</text>
+          <g font-size="9.5" class="mono">
+            <rect x="8" y="39" width="24" height="14" rx="3" fill="#fef3c7" /><text x="20" y="49.5" text-anchor="middle" font-size="8" font-weight="800" fill="#92400e">PK</text>
+            <text x="38" y="49.5" font-weight="700" fill="#0f172a">metric_date</text><text x="284" y="49.5" text-anchor="end" fill="#64748b">DATE</text>
+            <text x="38" y="68" fill="#334155">new_users · new_hubs</text><text x="284" y="68" text-anchor="end" fill="#64748b">BIGINT</text>
+            <text x="38" y="86" fill="#334155">planned / completed_hours</text><text x="284" y="86" text-anchor="end" fill="#64748b">DOUBLE</text>
+            <text x="38" y="104" fill="#0f766e" font-weight="600">is_complete (0=today)</text><text x="284" y="104" text-anchor="end" fill="#64748b">INT</text>
+            <text x="38" y="122" fill="#334155">rolling_7d_events</text><text x="284" y="122" text-anchor="end" fill="#64748b">DOUBLE</text>
+          </g>
+          <line x1="0" y1="142" x2="294" y2="142" stroke="#ccfbf1" stroke-width="1" />
+          <text x="11" y="161" font-size="8.6" fill="#0f766e" font-weight="600">generate_series(-30d..+14d) · Window AVG</text>
+        </g>
+
+        <!-- mart_category_breakdown -->
+        <g class="entity-node" data-id="mart_category_breakdown" data-layer="gold" transform="translate(650, 282)">
+          <rect class="card-frame" width="294" height="188" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h278 a8,8 0 0,1 8,8 v23 h-294 z" fill="#0f766e" />
+          <text x="10" y="19" class="mono" font-size="10.8" font-weight="700" fill="#ffffff">gold.mart_category_breakdown</text>
+          <text x="284" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#ccfbf1">PARETO</text>
+          <g font-size="9.5" class="mono">
+            <rect x="8" y="39" width="24" height="14" rx="3" fill="#fef3c7" /><text x="20" y="49.5" text-anchor="middle" font-size="8" font-weight="800" fill="#92400e">PK</text>
+            <text x="38" y="49.5" font-weight="700" fill="#0f172a">category (8 domains)</text><text x="284" y="49.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="68" fill="#0f766e" font-weight="700">abc_class (A | B | C)</text><text x="284" y="68" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="86" fill="#334155">hub_count · template_count</text><text x="284" y="86" text-anchor="end" fill="#64748b">BIGINT</text>
+            <text x="38" y="104" fill="#334155">total_hours · done_hours</text><text x="284" y="104" text-anchor="end" fill="#64748b">DOUBLE</text>
+            <text x="38" y="122" fill="#334155">completion_pct</text><text x="284" y="122" text-anchor="end" fill="#64748b">DOUBLE</text>
+          </g>
+          <line x1="0" y1="148" x2="294" y2="148" stroke="#ccfbf1" stroke-width="1" />
+          <rect x="10" y="156" width="122" height="20" rx="4" fill="#ccfbf1" />
+          <text x="71" y="169" text-anchor="middle" font-size="8.2" font-weight="800" fill="#115e59">70% / 20% / 10% PARETO</text>
+          <text x="284" y="169" text-anchor="end" font-size="8.4" fill="#0f766e">Self-Study vs Exam</text>
+        </g>
+
+        <!-- mart_learner_segments -->
+        <g class="entity-node" data-id="mart_learner_segments" data-layer="gold" transform="translate(650, 492)">
+          <rect class="card-frame" width="294" height="206" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.6" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h278 a8,8 0 0,1 8,8 v23 h-294 z" fill="#115e59" />
+          <text x="10" y="19" class="mono" font-size="10.8" font-weight="700" fill="#ffffff">gold.mart_learner_segments</text>
+          <text x="284" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#99f6e4">RFM</text>
+          <g font-size="9.5" class="mono">
+            <rect x="8" y="39" width="24" height="14" rx="3" fill="#fef3c7" /><text x="20" y="49.5" text-anchor="middle" font-size="8" font-weight="800" fill="#92400e">PK</text>
+            <text x="38" y="49.5" font-weight="700" fill="#0f172a">user_id</text><text x="284" y="49.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="68" fill="#334155">email_domain (no raw email)</text><text x="284" y="68" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="86" fill="#0f766e" font-weight="700">r_score · f_score · m_score</text><text x="284" y="86" text-anchor="end" fill="#64748b">INT(1..5)</text>
+            <text x="38" y="104" fill="#0f766e" font-weight="700">segment (6 RFM tiers)</text><text x="284" y="104" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="122" fill="#334155">done_hours · event_count</text><text x="284" y="122" text-anchor="end" fill="#64748b">NUM</text>
+            <text x="38" y="140" fill="#334155">days_since_active</text><text x="284" y="140" text-anchor="end" fill="#64748b">INT</text>
+          </g>
+          <line x1="0" y1="162" x2="294" y2="162" stroke="#ccfbf1" stroke-width="1" />
+          <text x="11" y="182" font-size="8.4" fill="#115e59" font-weight="700">NTILE(5) OVER Recency · Freq · Mastery</text>
+        </g>
+
+        <!-- mart_cohort_retention -->
+        <g class="entity-node" data-id="mart_cohort_retention" data-layer="gold" transform="translate(650, 720)">
+          <rect class="card-frame" width="294" height="176" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h278 a8,8 0 0,1 8,8 v23 h-294 z" fill="#0f766e" />
+          <text x="10" y="19" class="mono" font-size="10.8" font-weight="700" fill="#ffffff">gold.mart_cohort_retention</text>
+          <text x="284" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#ccfbf1">COHORT</text>
+          <g font-size="9.5" class="mono">
+            <rect x="8" y="39" width="24" height="14" rx="3" fill="#fef3c7" /><text x="20" y="49.5" text-anchor="middle" font-size="8" font-weight="800" fill="#92400e">PK</text>
+            <text x="38" y="49.5" font-weight="700" fill="#0f172a">cohort_week + weeks_since</text><text x="284" y="49.5" text-anchor="end" fill="#64748b">DATE+INT</text>
+            <text x="38" y="68" fill="#334155">period_label (+0w, +1w...)</text><text x="284" y="68" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="86" fill="#334155">active_learners / cohort_size</text><text x="284" y="86" text-anchor="end" fill="#64748b">BIGINT</text>
+            <text x="38" y="104" fill="#0f766e" font-weight="700">retention_rate</text><text x="284" y="104" text-anchor="end" fill="#64748b">DOUBLE</text>
+          </g>
+          <line x1="0" y1="134" x2="294" y2="134" stroke="#ccfbf1" stroke-width="1" />
+          <text x="11" y="155" font-size="8.5" fill="#0f766e" font-weight="600">Feeds Admin Cohort Retention Heatmap</text>
+        </g>
+
+        <!-- ==================== ZONE 3: GOLD MARTS (COL 2) ==================== -->
+        <!-- mart_templates_dim -->
+        <g class="entity-node" data-id="mart_templates_dim" data-layer="gold" transform="translate(968, 82)">
+          <rect class="card-frame" width="294" height="158" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h278 a8,8 0 0,1 8,8 v23 h-294 z" fill="#0f766e" />
+          <text x="10" y="19" class="mono" font-size="10.8" font-weight="700" fill="#ffffff">gold.mart_templates_dim</text>
+          <text x="284" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#ccfbf1">DIM</text>
+          <g font-size="9.5" class="mono">
+            <rect x="8" y="39" width="24" height="14" rx="3" fill="#fef3c7" /><text x="20" y="49.5" text-anchor="middle" font-size="8" font-weight="800" fill="#92400e">PK</text>
+            <text x="38" y="49.5" font-weight="700" fill="#0f172a">template_id</text><text x="284" y="49.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="68" fill="#334155">slug · category · status</text><text x="284" y="68" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="86" fill="#334155">plan_mode (json_each exams)</text><text x="284" y="86" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="104" fill="#334155">clone_count · total_hours</text><text x="284" y="104" text-anchor="end" fill="#64748b">NUM</text>
+          </g>
+          <line x1="0" y1="122" x2="294" y2="122" stroke="#ccfbf1" stroke-width="1" />
+          <text x="11" y="141" font-size="8.4" fill="#0f766e">Self-study vs Exam template catalog</text>
+        </g>
+
+        <!-- mart_quiz_mastery -->
+        <g class="entity-node" data-id="mart_quiz_mastery" data-layer="gold" transform="translate(968, 260)">
+          <rect class="card-frame" width="294" height="158" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h278 a8,8 0 0,1 8,8 v23 h-294 z" fill="#0f766e" />
+          <text x="10" y="19" class="mono" font-size="10.8" font-weight="700" fill="#ffffff">gold.mart_quiz_mastery</text>
+          <text x="284" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#ccfbf1">QUIZ</text>
+          <g font-size="9.5" class="mono">
+            <text x="14" y="49" font-weight="700" fill="#0f172a">source_type × category</text><text x="284" y="49" text-anchor="end" fill="#64748b">GRAIN</text>
+            <text x="14" y="68" fill="#334155">quiz_count · total_questions</text><text x="284" y="68" text-anchor="end" fill="#64748b">BIGINT</text>
+            <text x="14" y="86" fill="#334155">attempt_count · answered</text><text x="284" y="86" text-anchor="end" fill="#64748b">BIGINT</text>
+            <text x="14" y="104" fill="#334155">learners_attempted</text><text x="284" y="104" text-anchor="end" fill="#64748b">BIGINT</text>
+          </g>
+          <line x1="0" y1="122" x2="294" y2="122" stroke="#ccfbf1" stroke-width="1" />
+          <text x="11" y="141" font-size="8.4" fill="#0f766e">BYOK Gemini vs CSV/PDF/DOCX vs CertSafari</text>
+        </g>
+
+        <!-- mart_sre_golden_signals -->
+        <g class="entity-node" data-id="mart_sre_golden_signals" data-layer="gold" transform="translate(968, 438)">
+          <rect class="card-frame" width="294" height="184" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h278 a8,8 0 0,1 8,8 v23 h-294 z" fill="#0f766e" />
+          <text x="10" y="19" class="mono" font-size="10.6" font-weight="700" fill="#ffffff">gold.mart_sre_golden_signals</text>
+          <text x="284" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#ccfbf1">SRE</text>
+          <g font-size="9.5" class="mono">
+            <text x="14" y="49" font-weight="700" fill="#0f172a">service × route (30d)</text><text x="284" y="49" text-anchor="end" fill="#64748b">GRAIN</text>
+            <text x="14" y="68" fill="#334155">requests · errors</text><text x="284" y="68" text-anchor="end" fill="#64748b">BIGINT</text>
+            <text x="14" y="86" fill="#0f766e" font-weight="600">availability_pct · err_rate</text><text x="284" y="86" text-anchor="end" fill="#64748b">DOUBLE</text>
+            <text x="14" y="104" fill="#334155">p50 / p95 / p99_latency_ms</text><text x="284" y="104" text-anchor="end" fill="#64748b">BIGINT</text>
+            <text x="14" y="122" fill="#334155">last_sampled_at</text><text x="284" y="122" text-anchor="end" fill="#64748b">TSTZ</text>
+          </g>
+          <line x1="0" y1="144" x2="294" y2="144" stroke="#ccfbf1" stroke-width="1" />
+          <text x="11" y="164" font-size="8.4" fill="#0f766e" font-weight="600">Exact QUANTILE_CONT() · SLO 99.5% / 800ms</text>
+        </g>
+
+        <!-- mart_pipeline_health -->
+        <g class="entity-node" data-id="mart_pipeline_health" data-layer="gold" transform="translate(968, 644)">
+          <rect class="card-frame" width="294" height="156" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h278 a8,8 0 0,1 8,8 v23 h-294 z" fill="#0f766e" />
+          <text x="10" y="19" class="mono" font-size="10.8" font-weight="700" fill="#ffffff">gold.mart_pipeline_health</text>
+          <text x="284" y="19" text-anchor="end" font-size="8.2" font-weight="700" fill="#ccfbf1">OPS</text>
+          <g font-size="9.5" class="mono">
+            <text x="14" y="49" font-weight="700" fill="#0f172a">layer · table_name</text><text x="284" y="49" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="14" y="68" fill="#334155">row_count</text><text x="284" y="68" text-anchor="end" fill="#64748b">BIGINT</text>
+            <text x="14" y="86" fill="#334155">last_updated_at</text><text x="284" y="86" text-anchor="end" fill="#64748b">TSTZ</text>
+          </g>
+          <line x1="0" y1="116" x2="294" y2="116" stroke="#ccfbf1" stroke-width="1" />
+          <text x="11" y="137" font-size="8.4" fill="#0f766e">Monitors 17 tables across Bronze/Silver/Gold</text>
+        </g>
+
+        <!-- mart_reconciliation_audit -->
+        <g class="entity-node" data-id="mart_reconciliation_audit" data-layer="gold" transform="translate(968, 822)">
+          <rect class="card-frame" width="294" height="164" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.9" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h278 a8,8 0 0,1 8,8 v23 h-294 z" fill="#047857" />
+          <text x="10" y="19" class="mono" font-size="10.4" font-weight="700" fill="#ffffff">gold.mart_reconciliation_audit</text>
+          <text x="284" y="19" text-anchor="end" font-size="8" font-weight="800" fill="#d1fae5">AUDIT</text>
+          <g font-size="9.5" class="mono">
+            <rect x="8" y="39" width="24" height="14" rx="3" fill="#fef3c7" /><text x="20" y="49.5" text-anchor="middle" font-size="8" font-weight="800" fill="#92400e">PK</text>
+            <text x="38" y="49.5" font-weight="700" fill="#0f172a">metric_name (6 KPIs)</text><text x="284" y="49.5" text-anchor="end" fill="#64748b">VARCHAR</text>
+            <text x="38" y="68" fill="#334155">bronze_val · silver_val · gold_val</text>
+            <text x="38" y="86" fill="#047857" font-weight="700">diff_value = 0.0 (live)</text>
+            <text x="38" y="104" fill="#047857" font-weight="700">is_reconciled = TRUE</text>
+          </g>
+          <line x1="0" y1="124" x2="294" y2="124" stroke="#a7f3d0" stroke-width="1" />
+          <text x="11" y="145" font-size="8.5" fill="#047857" font-weight="700">✓ 6/6 PASS · Parity vs BigQuery: diff +0</text>
+        </g>
+
+        <!-- ==================== ZONE 4: DBT TESTS & GATES (WIDE 308px, ZERO CLIPPING) ==================== -->
+        <g class="entity-node" data-id="assert_gold_tasks_reconcile" data-layer="assert" transform="translate(1326, 118)">
+          <rect class="card-frame" width="308" height="132" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h292 a8,8 0 0,1 8,8 v23 h-308 z" fill="#6d28d9" />
+          <text x="11" y="19" class="mono" font-size="10.2" font-weight="700" fill="#ffffff">assert_gold_tasks_reconcile</text>
+          <text x="297" y="19" text-anchor="end" font-size="8" font-weight="700" fill="#ede9fe">SINGULAR</text>
+          <text x="12" y="52" font-size="9.6" fill="#334155">Bronze ↔ Silver OBT ↔ Gold Mart hours:</text>
+          <text x="12" y="72" class="mono" font-size="9" fill="#5b21b6">ABS(silver_hrs - gold_hrs) &lt;= 0.05</text>
+          <line x1="0" y1="94" x2="308" y2="94" stroke="#ede9fe" stroke-width="1" />
+          <text x="12" y="114" font-size="8.8" fill="#15803d" font-weight="700">✓ Pass: 0 failing rows (blocks publish on fail)</text>
+        </g>
+
+        <g class="entity-node" data-id="assert_valid_cohort_bounds" data-layer="assert" transform="translate(1326, 280)">
+          <rect class="card-frame" width="308" height="132" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h292 a8,8 0 0,1 8,8 v23 h-308 z" fill="#6d28d9" />
+          <text x="11" y="19" class="mono" font-size="10.2" font-weight="700" fill="#ffffff">assert_valid_cohort_bounds</text>
+          <text x="297" y="19" text-anchor="end" font-size="8" font-weight="700" fill="#ede9fe">SINGULAR</text>
+          <text x="12" y="52" font-size="9.6" fill="#334155">Cohort Retention invariants:</text>
+          <text x="12" y="72" class="mono" font-size="9" fill="#5b21b6">0 &lt;= retention_rate &lt;= 1 · +0w = 1.0</text>
+          <line x1="0" y1="94" x2="308" y2="94" stroke="#ede9fe" stroke-width="1" />
+          <text x="12" y="114" font-size="8.8" fill="#15803d" font-weight="700">✓ Pass: 0 failing rows</text>
+        </g>
+
+        <g class="entity-node" data-id="assert_sre_slo_bounds" data-layer="assert" transform="translate(1326, 442)">
+          <rect class="card-frame" width="308" height="132" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h292 a8,8 0 0,1 8,8 v23 h-308 z" fill="#6d28d9" />
+          <text x="11" y="19" class="mono" font-size="10.2" font-weight="700" fill="#ffffff">assert_sre_slo_bounds</text>
+          <text x="297" y="19" text-anchor="end" font-size="8" font-weight="700" fill="#ede9fe">SINGULAR</text>
+          <text x="12" y="52" font-size="9.6" fill="#334155">Golden Signals &amp; latency monotonicity:</text>
+          <text x="12" y="72" class="mono" font-size="9" fill="#5b21b6">avail ∈ [0..100] · p95 &gt;= p50 &gt;= 0</text>
+          <line x1="0" y1="94" x2="308" y2="94" stroke="#ede9fe" stroke-width="1" />
+          <text x="12" y="114" font-size="8.8" fill="#15803d" font-weight="700">✓ Pass: 0 failing rows</text>
+        </g>
+
+        <g class="entity-node" data-id="assert_no_pii_leaked" data-layer="assert" transform="translate(1326, 604)">
+          <rect class="card-frame" width="308" height="148" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h292 a8,8 0 0,1 8,8 v23 h-308 z" fill="#b91c1c" />
+          <text x="11" y="19" class="mono" font-size="10.2" font-weight="700" fill="#ffffff">assert_no_pii_leaked</text>
+          <text x="297" y="19" text-anchor="end" font-size="8" font-weight="700" fill="#fee2e2">SECURITY</text>
+          <text x="12" y="52" font-size="9.5" fill="#334155">Scans <tspan class="mono" font-weight="700">information_schema.columns</tspan>:</text>
+          <text x="12" y="71" class="mono" font-size="8.8" fill="#991b1b">no col IN (email, actor_email, pwd_hash)</text>
+          <text x="12" y="89" class="mono" font-size="8.8" fill="#991b1b">no email_domain LIKE '%@%'</text>
+          <line x1="0" y1="108" x2="308" y2="108" stroke="#fee2e2" stroke-width="1" />
+          <text x="12" y="129" font-size="8.8" fill="#15803d" font-weight="700">✓ Zero raw PII guaranteed across DWH</text>
+        </g>
+
+        <g class="entity-node" data-id="schema_data_tests" data-layer="assert" transform="translate(1326, 782)">
+          <rect class="card-frame" width="308" height="132" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" filter="url(#card-shadow)" />
+          <path d="M0,8 a8,8 0 0,1 8,-8 h292 a8,8 0 0,1 8,8 v23 h-308 z" fill="#15803d" />
+          <text x="11" y="19" class="mono" font-size="10.2" font-weight="700" fill="#ffffff">schema.yml generic tests</text>
+          <text x="297" y="19" text-anchor="end" font-size="8" font-weight="700" fill="#dcfce7">32 TESTS</text>
+          <text x="12" y="52" class="mono" font-size="9.3" fill="#14532d">• unique · not_null (PK integrity)</text>
+          <text x="12" y="71" class="mono" font-size="9.3" fill="#14532d">• accepted_values (abc, mode, status)</text>
+          <line x1="0" y1="92" x2="308" y2="92" stroke="#bbf7d0" stroke-width="1" />
+          <text x="12" y="114" font-size="9" fill="#15803d" font-weight="800">✓ Live CI Status: 36 / 36 PASSED (0 failed)</text>
+        </g>
+      </svg>
     </div>
 
-    <div class="grid">
-      <div class="col brz">
-        <div class="col-head"><span>Bronze (Raw Typed)</span><span class="pill">12 tables</span></div>
-        <div class="tbl" data-info="brz_profiles: Stripped email → email_domain + email_hash (SHA-256 12 chars). Không bao giờ lưu password_hash."><h4>brz_profiles</h4><p>email_domain · email_hash · role</p></div>
-        <div class="tbl" data-info="brz_study_hubs: Thông tin lộ trình, category, weekday_hours, weekend_hours, start_date."><h4>brz_study_hubs</h4><p>category · is_public · hours</p></div>
-        <div class="tbl" data-info="brz_exams: Các kỳ thi hoặc mục tiêu tự học (code = 'GOAL')."><h4>brz_exams</h4><p>code · exam_date · result</p></div>
-        <div class="tbl" data-info="brz_schedule_days / tasks: Lịch học từng ngày và từng nhiệm vụ (hours, is_done)."><h4>brz_schedule_days &amp; tasks</h4><p>date · hours · is_done</p></div>
-        <div class="tbl" data-info="brz_curriculum_domains: Danh sách chương học và bài học dạng JSON."><h4>brz_curriculum_domains</h4><p>title · lessons JSON</p></div>
-        <div class="tbl" data-info="brz_quiz_banks / progress: Bộ câu hỏi CSV/PDF/DOCX/AI và lịch sử làm bài."><h4>brz_quiz_banks &amp; progress</h4><p>questions · attempts</p></div>
-        <div class="tbl" data-info="brz_templates: Mẫu lộ trình public/draft và clone_count."><h4>brz_templates</h4><p>slug · category · payload</p></div>
-        <div class="tbl" data-info="brz_audit_logs: actor_email được băm thành actor_email_hash trước khi ghi Bronze."><h4>brz_audit_logs</h4><p>actor_email_hash · action</p></div>
-        <div class="tbl" data-info="brz_app_events &amp; brz_sre_http_metrics: Tự động tách Cold Archive Parquet ZSTD cho dữ liệu &gt;90 ngày."><h4>brz_app_events &amp; sre</h4><p>Cold Archive &gt;90d Parquet</p></div>
+    <footer class="inspector" id="inspector">
+      <div class="inspector-main">
+        <span class="insp-badge" id="insp-badge">Overview</span>
+        <span class="insp-name" id="insp-name">studyhub_dwh (dbt-duckdb · $0/mo)</span>
+        <span class="insp-meta" id="insp-meta">12 Bronze tables → 5 Silver OBT views (Crow's Foot 1:N) → 9 Gold Marts → 36 dbt Tests</span>
       </div>
-
-      <div class="col slv">
-        <div class="col-head"><span>Silver (OBT Views)</span><span class="pill">5 views</span></div>
-        <div class="tbl" data-info="slv_learners: Hồ sơ học viên sạch, loại trùng theo id, không có PII thô."><h4>slv_learners</h4><p>user_id (PK) · email_domain · signup_cohort</p></div>
-        <div class="tbl" data-info="slv_study_activity (Central OBT): Gom tasks + days + hubs + exams + learners về 1 bảng rộng để Gold không phải JOIN lặp lại."><h4>slv_study_activity [OBT]</h4><p>task_id · hub_id · category · plan_mode · hours · completed_hours</p></div>
-        <div class="tbl" data-info="slv_quiz_sessions: Ghép quiz_banks + quiz_progress + hubs và tự phân loại source_type (byok_ai / upload_file / external_cert / template_or_manual)."><h4>slv_quiz_sessions [OBT]</h4><p>quiz_id · source_type · question_count · attempt_count</p></div>
-        <div class="tbl" data-info="slv_app_events: Deduplicate bằng QUALIFY ROW_NUMBER() và trích xuất source, slug từ JSON metadata."><h4>slv_app_events</h4><p>event_id (PK) · source · slug · event_date</p></div>
-        <div class="tbl" data-info="slv_sre_requests: Deduplicate, phân nhóm status_class (2xx/3xx/4xx/5xx) và bucket theo giờ UTC."><h4>slv_sre_requests</h4><p>metric_id (PK) · status_class · latency_ms · is_error</p></div>
+      <div class="insp-lineage" id="insp-lineage">
+        <span class="insp-hint">Hover or click any table/test card to inspect its grain, columns, and upstream/downstream lineage.</span>
       </div>
-
-      <div class="col gld">
-        <div class="col-head"><span>Gold (Business Marts)</span><span class="pill">9 tables</span></div>
-        <div class="tbl" data-info="mart_daily_kpis: Chuỗi thời gian 45 ngày, trung bình trượt 7 ngày và cờ is_complete = 0 cho ngày chưa kết thúc."><h4>mart_daily_kpis</h4><p>metric_date · rolling_7d · is_complete</p></div>
-        <div class="tbl" data-info="mart_category_breakdown: Tổng hợp 8 danh mục kèm xếp hạng ABC Pareto (A/B/C) theo composite score."><h4>mart_category_breakdown</h4><p>category · abc_class · completion_pct</p></div>
-        <div class="tbl" data-info="mart_learner_segments: Chấm điểm RFM bằng NTILE(5) và chia 6 phân khúc (Siêu chăm chỉ, Trung thành, Mới bắt đầu, Nguy cơ bỏ học, Ngủ đông, Học thưa)."><h4>mart_learner_segments [RFM]</h4><p>r_score · f_score · m_score · segment</p></div>
-        <div class="tbl" data-info="mart_cohort_retention: Tỷ lệ học viên quay lại theo từng tuần khởi tạo (+0w, +1w, +2w...)."><h4>mart_cohort_retention</h4><p>cohort_week · weeks_since · retention_rate</p></div>
-        <div class="tbl" data-info="mart_quiz_mastery: Thống kê sử dụng trắc nghiệm theo kênh tạo đề và danh mục."><h4>mart_quiz_mastery</h4><p>source_type · quiz_count · attempt_count</p></div>
-        <div class="tbl" data-info="mart_templates_dim: Thống kê template kèm plan_mode (self_study vs exam_prep)."><h4>mart_templates_dim</h4><p>template_id · plan_mode · clone_count</p></div>
-        <div class="tbl" data-info="mart_sre_golden_signals: Availability, Error Rate, p50/p95/p99 latency 30 ngày bằng QUANTILE_CONT."><h4>mart_sre_golden_signals</h4><p>availability_pct · p50 / p95 / p99</p></div>
-        <div class="tbl" data-info="mart_pipeline_health: Số dòng &amp; thời điểm cập nhật mới nhất qua 3 tầng."><h4>mart_pipeline_health</h4><p>layer · table_name · row_count</p></div>
-        <div class="tbl" data-info="mart_reconciliation_audit: Bảng đối soát tự động Bronze ↔ Silver ↔ Gold (chặn publish nếu diff &gt; 0.05)."><h4>mart_reconciliation_audit</h4><p>metric_name · diff_value · is_reconciled</p></div>
-      </div>
-
-      <div class="col tst">
-        <div class="col-head"><span>dbt Tests</span><span class="pill">4 singular</span></div>
-        <div class="tbl" data-info="assert_gold_tasks_reconcile.sql: Tổng giờ lên lịch và giờ hoàn thành trên Gold phải khớp 100% với Silver OBT."><h4>assert_gold_tasks_reconcile</h4><p>Bronze ↔ Silver ↔ Gold ≤ 0.05h</p></div>
-        <div class="tbl" data-info="assert_valid_cohort_bounds.sql: retention_rate ∈ [0, 1] và kỳ +0w luôn bằng 1.0."><h4>assert_valid_cohort_bounds</h4><p>0 ≤ retention ≤ 1 · w0 = 1.0</p></div>
-        <div class="tbl" data-info="assert_sre_slo_bounds.sql: Availability ∈ [0, 100], p95 ≥ p50 ≥ 0."><h4>assert_sre_slo_bounds</h4><p>SLO &amp; percentile invariants</p></div>
-        <div class="tbl" data-info="assert_no_pii_leaked.sql: Quét information_schema để cấm cột email, actor_email, password_hash và kiểm tra email_domain không chứa '@'."><h4>assert_no_pii_leaked</h4><p>Zero raw PII guarantee</p></div>
-      </div>
-    </div>
-
-    <div class="detail">
-      <div id="info">Nhấn vào bất kỳ bảng hoặc test nào để xem mô tả nghiệp vụ &amp; ràng buộc.</div>
-      <div class="sub">Generated for Study Hub Studio · dbt-duckdb</div>
-    </div>
+    </footer>
   </div>
+
   <script>
-    const info = document.getElementById('info');
-    document.querySelectorAll('.tbl').forEach(el => {
-      el.addEventListener('click', () => {
-        const h = el.querySelector('h4')?.textContent || '';
-        info.innerHTML = '<strong>' + h + '</strong> — ' + (el.dataset.info || '');
+    (function () {
+      const svg = document.getElementById("dm-svg");
+      const nodes = Array.from(document.querySelectorAll(".entity-node"));
+      const edges = Array.from(document.querySelectorAll(".lineage-edge"));
+      const pulses = Array.from(document.querySelectorAll(".pulse-dot"));
+      const zones = Array.from(document.querySelectorAll(".zone-bg"));
+      const filterBtns = Array.from(document.querySelectorAll(".filter-btn"));
+      const animBtn = document.getElementById("btn-toggle-anim");
+      const animLabel = document.getElementById("anim-label");
+
+      const inspBadge = document.getElementById("insp-badge");
+      const inspName = document.getElementById("insp-name");
+      const inspMeta = document.getElementById("insp-meta");
+      const inspLineage = document.getElementById("insp-lineage");
+
+      const META = {
+        bronze_core: { layer: "Bronze · Raw", name: "bronze.brz_{profiles,study_hubs,exams,schedule_days,schedule_tasks,curriculum_domains}", meta: "Typed DuckDB tables · email stripped to email_domain + email_hash(SHA-256) · row-count verified", up: ["Supabase RPC"], down: ["slv_learners", "slv_study_activity"] },
+        bronze_quiz: { layer: "Bronze · Raw", name: "bronze.brz_{quiz_banks,quiz_progress,templates}", meta: "Typed DuckDB tables holding CSV/DOCX/PDF/AI quizzes & public templates", up: ["Supabase RPC"], down: ["slv_quiz_sessions", "mart_templates_dim"] },
+        bronze_ops: { layer: "Bronze · Raw", name: "bronze.brz_{audit_logs,app_events,sre_http_metrics}", meta: "actor_email hashed · telemetry timestamps normalized to UTC TIMESTAMPTZ", up: ["Supabase RPC"], down: ["slv_app_events", "slv_sre_requests", "bronze_parquet"] },
+        bronze_parquet: { layer: "Cold Archive", name: "dwh/data/{bronze,archive}/*.parquet", meta: "ZSTD compressed Parquet exports; app_events & sre_http_metrics >90d partitioned by dt=YYYY-MM", up: ["bronze_ops"], down: ["Supabase app_auth blobs"] },
+        slv_learners: { layer: "Silver · Dim View", name: "silver.slv_learners", meta: "Grain: 1 row/learner · ZERO raw PII (email_domain + email_hash only) · 1:N parent in ERD", up: ["bronze_core"], down: ["slv_study_activity", "slv_quiz_sessions", "slv_app_events", "mart_cohort_retention"] },
+        slv_study_activity: { layer: "Silver · Central OBT", name: "silver.slv_study_activity", meta: "One Big Table joining tasks + days + hubs + exams + learners · single source of truth for hours", up: ["bronze_core", "slv_learners"], down: ["mart_daily_kpis", "mart_category_breakdown", "mart_learner_segments"] },
+        slv_quiz_sessions: { layer: "Silver · OBT View", name: "silver.slv_quiz_sessions", meta: "Classifies source_type (byok_ai | upload_file | external_cert | template_or_manual)", up: ["bronze_quiz", "slv_learners"], down: ["mart_quiz_mastery"] },
+        slv_app_events: { layer: "Silver · Dedup View", name: "silver.slv_app_events", meta: "Deduplicated with QUALIFY ROW_NUMBER() = 1 · extracts source & slug from JSON metadata", up: ["bronze_ops", "slv_learners"], down: ["mart_cohort_retention"] },
+        slv_sre_requests: { layer: "Silver · SLI View", name: "silver.slv_sre_requests", meta: "Normalizes status_class (2xx..5xx), is_error, UTC hour bucket", up: ["bronze_ops"], down: ["mart_sre_golden_signals"] },
+        mart_daily_kpis: { layer: "Gold · BI Mart", name: "gold.mart_daily_kpis", meta: "45-day date spine (-30d..+14d) · 7d rolling average · is_complete flag (0 for today)", up: ["slv_study_activity"], down: ["Admin BI AreaChart"] },
+        mart_category_breakdown: { layer: "Gold · Pareto Mart", name: "gold.mart_category_breakdown", meta: "8 categories × hub/template counts, completion_pct, and ABC Pareto class (70/20/10)", up: ["slv_study_activity", "mart_templates_dim"], down: ["mart_reconciliation_audit", "Admin BI BarChart"] },
+        mart_learner_segments: { layer: "Gold · RFM Mart", name: "gold.mart_learner_segments", meta: "NTILE(5) Recency/Frequency/Mastery scoring into 6 learner segments · zero raw email", up: ["slv_study_activity"], down: ["assert_no_pii_leaked", "Admin BI RFM Card"] },
+        mart_cohort_retention: { layer: "Gold · Cohort Mart", name: "gold.mart_cohort_retention", meta: "Weekly cohort retention matrix (+0w, +1w, +2w...)", up: ["slv_learners", "slv_app_events"], down: ["assert_valid_cohort_bounds", "Admin Cohort Heatmap"] },
+        mart_templates_dim: { layer: "Gold · Catalog Dim", name: "gold.mart_templates_dim", meta: "Template catalog with json_each() exam plan_mode inference (self_study vs exam_prep)", up: ["bronze_quiz"], down: ["mart_category_breakdown"] },
+        mart_quiz_mastery: { layer: "Gold · Quiz Mart", name: "gold.mart_quiz_mastery", meta: "Quiz usage & learner attempts by source_type and category", up: ["slv_quiz_sessions"], down: ["Admin SQL Workbench"] },
+        mart_sre_golden_signals: { layer: "Gold · SRE Mart", name: "gold.mart_sre_golden_signals", meta: "30d exact QUANTILE_CONT() p50/p95/p99 latency & availability per (service, route)", up: ["slv_sre_requests"], down: ["assert_sre_slo_bounds", "Admin SRE Tab"] },
+        mart_pipeline_health: { layer: "Gold · Ops Mart", name: "gold.mart_pipeline_health", meta: "Row count & freshness monitoring across 17 Bronze/Silver/Gold relations", up: ["All layers"], down: ["schema_data_tests", "DWH Switch Tab"] },
+        mart_reconciliation_audit: { layer: "Gold · Audit Mart", name: "gold.mart_reconciliation_audit", meta: "Verifies 6 KPIs match across Bronze, Silver, Gold (live diff = 0.0)", up: ["mart_category_breakdown"], down: ["assert_gold_tasks_reconcile", "Admin Audit Table"] },
+        assert_gold_tasks_reconcile: { layer: "dbt · Singular Test", name: "tests/assert_gold_tasks_reconcile.sql", meta: "Fails build if Silver OBT vs Gold Mart planned/done hours diverge > 0.05h", up: ["mart_reconciliation_audit"], down: ["Publish Gate"] },
+        assert_valid_cohort_bounds: { layer: "dbt · Singular Test", name: "tests/assert_valid_cohort_bounds.sql", meta: "Ensures retention_rate ∈ [0,1] and +0w == 1.0", up: ["mart_cohort_retention"], down: ["Publish Gate"] },
+        assert_sre_slo_bounds: { layer: "dbt · Singular Test", name: "tests/assert_sre_slo_bounds.sql", meta: "Ensures availability ∈ [0,100] and p95 >= p50 >= 0", up: ["mart_sre_golden_signals"], down: ["Publish Gate"] },
+        assert_no_pii_leaked: { layer: "dbt · Security Test", name: "tests/assert_no_pii_leaked.sql", meta: "Queries information_schema to forbid email/actor_email/password_hash columns & '@' in email_domain", up: ["mart_learner_segments"], down: ["Publish Gate"] },
+        schema_data_tests: { layer: "dbt · Generic Tests", name: "silver/ & gold/ schema.yml (32 tests)", meta: "unique, not_null, accepted_values across PKs and enums — live CI 36/36 PASS", up: ["mart_pipeline_health"], down: ["Publish Gate"] }
+      };
+
+      const LAYER_COLORS = {
+        bronze: { bg: "#fef3c7", color: "#92400e" },
+        silver: { bg: "#e0f2fe", color: "#075985" },
+        gold: { bg: "#ccfbf1", color: "#115e59" },
+        assert: { bg: "#ede9fe", color: "#5b21b6" }
+      };
+
+      let currentView = "all";
+      let pinnedNodeId = null;
+      let animRunning = true;
+
+      function clearVisuals() {
+        nodes.forEach((n) => n.classList.remove("dimmed", "selected"));
+        edges.forEach((e) => e.classList.remove("dimmed", "edge-active"));
+        pulses.forEach((p) => p.classList.remove("dimmed"));
+        zones.forEach((z) => z.classList.remove("dimmed"));
+      }
+
+      function setOverview() {
+        inspBadge.style.background = "#ccfbf1";
+        inspBadge.style.color = "#115e59";
+        inspBadge.textContent = "Overview";
+        inspName.textContent = "studyhub_dwh (dbt-duckdb · $0/mo)";
+        inspMeta.textContent = "12 Bronze tables → 5 Silver OBT views (Crow's Foot 1:N) → 9 Gold Marts → 36 dbt Tests";
+        inspLineage.innerHTML = `<span class="insp-hint">Hover or click any table/test card to inspect its grain, columns, and upstream/downstream lineage.</span>`;
+      }
+
+      function applyViewFilter(view) {
+        currentView = view;
+        pinnedNodeId = null;
+        clearVisuals();
+        filterBtns.forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+        if (view === "all") { setOverview(); return; }
+
+        const allowLayer = {
+          erd: new Set(["silver"]),
+          medallion: new Set(["bronze", "silver", "gold"]),
+          serving: new Set(["silver", "gold", "assert"])
+        }[view];
+        const allowKind = {
+          erd: new Set(["erd"]),
+          medallion: new Set(["medallion", "erd"]),
+          serving: new Set(["serving"])
+        }[view];
+
+        nodes.forEach((n) => n.classList.toggle("dimmed", !allowLayer.has(n.dataset.layer)));
+        edges.forEach((e) => {
+          const ok = allowKind.has(e.dataset.kind);
+          e.classList.toggle("dimmed", !ok);
+          e.classList.toggle("edge-active", ok && view === "erd");
+        });
+        pulses.forEach((p) => p.classList.toggle("dimmed", !allowKind.has(p.dataset.kind)));
+        zones.forEach((z) => {
+          const zn = z.dataset.zone;
+          let keep = true;
+          if (view === "erd") keep = zn === "silver";
+          if (view === "medallion") keep = zn !== "assert";
+          if (view === "serving") keep = zn !== "bronze";
+          z.classList.toggle("dimmed", !keep);
+        });
+
+        const desc = {
+          erd: ["Silver OBT & ERD", "slv_learners (1) ──< (N) Activity / Quiz / Events", "Highlighting Crow's Foot 1:N foreign keys and denormalized One Big Table design."],
+          medallion: ["Medallion Lineage", "Bronze (Zero PII) → Silver OBT → Gold Marts", "Highlighting raw typed ingestion, Parquet cold archive, and transformation paths."],
+          serving: ["Gold Marts & Tests", "9 Materialized Tables + 36 Automated dbt Tests", "Highlighting BI analytics, SRE signals, reconciliation audit, and publish gates."]
+        }[view];
+
+        inspBadge.style.background = "#e0f2fe";
+        inspBadge.style.color = "#075985";
+        inspBadge.textContent = desc[0];
+        inspName.textContent = desc[1];
+        inspMeta.textContent = desc[2];
+        inspLineage.innerHTML = `<button type="button" class="clear-btn" id="btn-reset-view">Show Full Model</button>`;
+        document.getElementById("btn-reset-view")?.addEventListener("click", () => applyViewFilter("all"));
+      }
+
+      function highlightNode(nodeId) {
+        const connectedNodes = new Set([nodeId]);
+        const connectedEdges = new Set();
+        edges.forEach((e) => {
+          if (e.dataset.from === nodeId || e.dataset.to === nodeId) {
+            connectedEdges.add(e);
+            connectedNodes.add(e.dataset.from);
+            connectedNodes.add(e.dataset.to);
+          }
+        });
+
+        nodes.forEach((n) => {
+          n.classList.toggle("selected", n.dataset.id === nodeId);
+          n.classList.toggle("dimmed", !connectedNodes.has(n.dataset.id));
+        });
+        edges.forEach((e) => {
+          const hit = connectedEdges.has(e);
+          e.classList.toggle("edge-active", hit);
+          e.classList.toggle("dimmed", !hit);
+        });
+        pulses.forEach((p) => p.classList.add("dimmed"));
+        zones.forEach((z) => z.classList.remove("dimmed"));
+
+        const nodeEl = nodes.find((n) => n.dataset.id === nodeId);
+        const c = LAYER_COLORS[nodeEl?.dataset.layer || "gold"] || LAYER_COLORS.gold;
+        const info = META[nodeId];
+        if (!info) return;
+
+        inspBadge.style.background = c.bg;
+        inspBadge.style.color = c.color;
+        inspBadge.textContent = info.layer;
+        inspName.textContent = info.name;
+        inspMeta.textContent = info.meta;
+
+        const pillify = (arr) => arr.map((id) => META[id]
+          ? `<button type="button" class="insp-pill" data-jump="${id}">${id}</button>`
+          : `<span class="insp-pill" style="cursor:default;opacity:.75">${id}</span>`).join(" ");
+
+        inspLineage.innerHTML = `<span><strong>Up:</strong> ${pillify(info.up)}</span><span><strong>Down:</strong> ${pillify(info.down)}</span>${pinnedNodeId ? `<button type="button" class="clear-btn" id="btn-clear-pin">Clear</button>` : ""}`;
+        inspLineage.querySelectorAll("[data-jump]").forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            pinnedNodeId = btn.dataset.jump;
+            highlightNode(pinnedNodeId);
+          });
+        });
+        document.getElementById("btn-clear-pin")?.addEventListener("click", () => {
+          pinnedNodeId = null;
+          applyViewFilter(currentView);
+        });
+      }
+
+      nodes.forEach((node) => {
+        const id = node.dataset.id;
+        node.addEventListener("mouseenter", () => { if (!pinnedNodeId) highlightNode(id); });
+        node.addEventListener("mouseleave", () => { if (!pinnedNodeId) applyViewFilter(currentView); });
+        node.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (pinnedNodeId === id) { pinnedNodeId = null; applyViewFilter(currentView); }
+          else { pinnedNodeId = id; highlightNode(id); }
+        });
       });
-    });
-    if (new URLSearchParams(location.search).get('embed') === '1') {
-      window.parent?.postMessage({ type: 'studyhub-diagram-height', diagram: 'zero-cost-modeling', height: 680 }, location.origin);
-    }
+
+      document.getElementById("canvas-bg").addEventListener("click", () => {
+        if (pinnedNodeId) { pinnedNodeId = null; applyViewFilter(currentView); }
+      });
+
+      filterBtns.forEach((btn) => btn.addEventListener("click", () => applyViewFilter(btn.dataset.view)));
+
+      animBtn.addEventListener("click", () => {
+        animRunning = !animRunning;
+        document.querySelectorAll(".flow-edge").forEach((el) => {
+          el.classList.toggle("paused", !animRunning);
+          if (animRunning) el.classList.add("flowing-line");
+        });
+        if (typeof svg.pauseAnimations === "function") {
+          if (animRunning) svg.unpauseAnimations(); else svg.pauseAnimations();
+        }
+        pulses.forEach((p) => { p.style.visibility = animRunning ? "visible" : "hidden"; });
+        animBtn.classList.toggle("paused", !animRunning);
+        animLabel.textContent = animRunning ? "Pause Flow Animation" : "Play Flow Animation";
+      });
+
+      if (new URLSearchParams(window.location.search).get("embed") === "1") {
+        document.documentElement.classList.add("embed-mode");
+        document.body.classList.add("embed-mode");
+        const shell = document.querySelector(".app-shell");
+        const postHeight = () => {
+          const height = Math.ceil(document.documentElement.scrollHeight);
+          if (window.parent && window.parent !== window && height > 0) {
+            window.parent.postMessage(
+              { type: "studyhub-diagram-height", diagram: "zero-cost-modeling", height },
+              window.location.origin
+            );
+          }
+        };
+        if (typeof ResizeObserver === "function" && shell) {
+          new ResizeObserver(postHeight).observe(shell);
+        }
+        window.addEventListener("load", postHeight);
+        setTimeout(postHeight, 120);
+      }
+    })();
   </script>
 </body>
 </html>
