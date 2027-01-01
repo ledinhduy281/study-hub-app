@@ -272,19 +272,19 @@
         <rect x="0" y="0" width="1660" height="1080" fill="url(#dot-grid)" pointer-events="none" />
 
         <!-- ==================== 4 LAYER ZONES ==================== -->
-        <g class="zone-bg" data-zone="bronze">
+        <g class="zone-bg" data-zone="bronze" pointer-events="none">
           <rect x="12" y="14" width="238" height="1052" rx="12" fill="#fffbeb" fill-opacity="0.72" stroke="#fde68a" stroke-width="1.5" />
           <text x="24" y="38" font-size="11.5" font-weight="800" fill="#92400e" letter-spacing="0.05em">BRONZE · bronze.brz_*</text>
           <text x="24" y="54" font-size="10" font-weight="500" fill="#b45309">12 Typed DuckDB Tables (Zero PII)</text>
         </g>
 
-        <g class="zone-bg" data-zone="silver">
+        <g class="zone-bg" data-zone="silver" pointer-events="none">
           <rect x="276" y="14" width="328" height="1052" rx="12" fill="#f0f9ff" fill-opacity="0.78" stroke="#bae6fd" stroke-width="1.5" />
           <text x="290" y="38" font-size="11.5" font-weight="800" fill="#075985" letter-spacing="0.05em">SILVER · OBT VIEWS (ERD 1:N)</text>
           <text x="290" y="54" font-size="10" font-weight="500" fill="#0369a1">5 Denormalized Views · Crow's Foot FKs</text>
         </g>
 
-        <g class="zone-bg" data-zone="gold">
+        <g class="zone-bg" data-zone="gold" pointer-events="none">
           <rect x="632" y="14" width="648" height="1052" rx="12" fill="#f0fdfa" fill-opacity="0.7" stroke="#99f6e4" stroke-width="1.5" />
           <text x="648" y="38" font-size="11.5" font-weight="800" fill="#115e59" letter-spacing="0.05em">GOLD · BUSINESS &amp; SRE MARTS (MATERIALIZED TABLES)</text>
           <text x="648" y="54" font-size="10" font-weight="500" fill="#0f766e">9 DuckDB Tables · Cohort Retention · RFM NTILE(5) · ABC Pareto · Golden Signals</text>
@@ -292,7 +292,7 @@
           <text x="1115" y="70" text-anchor="middle" font-size="9.2" font-weight="700" fill="#0f766e" letter-spacing="0.07em">CATALOG · SRE · AUDIT</text>
         </g>
 
-        <g class="zone-bg" data-zone="assert">
+        <g class="zone-bg" data-zone="assert" pointer-events="none">
           <rect x="1312" y="14" width="336" height="1052" rx="12" fill="#f5f3ff" fill-opacity="0.68" stroke="#ddd6fe" stroke-width="1.5" />
           <text x="1326" y="38" font-size="11.5" font-weight="800" fill="#5b21b6" letter-spacing="0.05em">DBT QUALITY &amp; SECURITY GATES</text>
           <text x="1326" y="54" font-size="10" font-weight="500" fill="#6d28d9">4 Singular Tests + 32 Column Tests (36/36)</text>
@@ -315,7 +315,7 @@
           <path class="lineage-edge flow-edge flowing-line slow" data-from="bronze_ops" data-to="bronze_parquet" data-kind="medallion"
                 d="M 131 686 L 131 726" fill="none" stroke="#b45309" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-bronze)" />
           <path class="lineage-edge flow-edge flowing-line slow" data-from="bronze_quiz" data-to="mart_templates_dim" data-kind="medallion"
-                d="M 242 362 L 268 362 L 268 264 L 614 264 L 614 146 L 968 146" fill="none" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round" opacity="0.65" marker-end="url(#arrow-bronze)" />
+                d="M 242 362 L 268 362 L 268 269 L 955 269 L 955 146 L 968 146" fill="none" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round" opacity="0.65" marker-end="url(#arrow-bronze)" />
 
           <!-- Silver ERD Crow's Foot 1:N Relationships (dedicated right gutter inside Silver zone x=574, 583, 592) -->
           <path class="lineage-edge flow-edge flowing-line" data-from="slv_learners" data-to="slv_study_activity" data-kind="erd"
